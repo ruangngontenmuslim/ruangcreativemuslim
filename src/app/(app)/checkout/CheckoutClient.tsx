@@ -60,7 +60,7 @@ export default function CheckoutClient({
   const [paymentState, setPaymentState] = useState<"idle" | "verifying" | "success" | "pending" | "error">(existingPendingOrder ? "pending" : "idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [isIncludedModalOpen, setIsIncludedModalOpen] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodKey>((existingPendingOrder?.paymentMethodKey as PaymentMethodKey) || "BSI_VA");
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodKey>((existingPendingOrder?.paymentMethodKey as PaymentMethodKey) || "QRIS");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [showAddonModal, setShowAddonModal] = useState(false);
@@ -96,7 +96,9 @@ export default function CheckoutClient({
         if (parsed.customerName) setCustomerName(parsed.customerName);
         if (parsed.customerEmail) setCustomerEmail(parsed.customerEmail);
         if (parsed.customerPhone) setCustomerPhone(parsed.customerPhone);
-        if (parsed.selectedMethod) setSelectedMethod(parsed.selectedMethod);
+        if (parsed.selectedMethod && PAYMENT_METHODS[parsed.selectedMethod as PaymentMethodKey]) {
+          setSelectedMethod(parsed.selectedMethod);
+        }
         if (Array.isArray(parsed.selectedAddons) && parsed.selectedAddons.length > 0) {
           setSelectedAddons(parsed.selectedAddons);
         }
@@ -416,6 +418,14 @@ export default function CheckoutClient({
   };
 
   const groupedMethods = {
+    "E-Wallet & QRIS": [
+      "QRIS",
+      "GOPAY",
+      // SEMENTARA DI-HIDDEN (Menunggu aktivasi Midtrans disetujui):
+      // "SHOPEEPAY",
+      // "DANA",
+      // "OVO",
+    ],
     "Transfer Bank (Virtual Account)": [
       "BSI_VA",
       "MANDIRI_VA",
@@ -429,7 +439,6 @@ export default function CheckoutClient({
       // "BANK_SAQU_VA",
     ],
     // SEMENTARA DI-HIDDEN (Menunggu aktivasi Midtrans disetujui):
-    // "E-Wallet & QRIS": ["GOPAY", "QRIS", "SHOPEEPAY", "DANA", "OVO"],
     // Minimarket: ["INDOMARET", "ALFAMART", "ALFAMIDI", "DAN_DAN"],
     // "Kartu Kredit & Cicilan": ["CREDIT_CARD", "AKULAKU", "KREDIVO"],
   } as Record<string, PaymentMethodKey[]>;

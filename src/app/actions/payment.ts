@@ -233,6 +233,14 @@ export async function createCheckoutToken(data: {
         }
       ],
       enabled_payments: paymentMethod.enabled,
+      ...(data.paymentMethodKey === "GOPAY"
+        ? {
+            gopay: {
+              enable_callback: true,
+              callback_url: finishRedirectUrl,
+            },
+          }
+        : {}),
       expiry: {
         unit: isShortExpiry ? "minute" : "hour",
         duration: isShortExpiry ? 15 : 24
