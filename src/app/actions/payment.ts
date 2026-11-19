@@ -304,7 +304,11 @@ export async function createCheckoutToken(data: {
         : Promise.resolve(null),
     ]);
 
-    const useCoreApiDirect = data.paymentMethodKey === "QRIS" || data.paymentMethodKey === "GOPAY";
+    // Core API (/v2/charge) requires separate Core API activation on Midtrans Production.
+    // Opt-in via MIDTRANS_USE_CORE_API="true" so Snap-only accounts never waste ~1s hitting a rejected 402 call.
+    const useCoreApiDirect =
+      process.env.MIDTRANS_USE_CORE_API === "true" &&
+      (data.paymentMethodKey === "QRIS" || data.paymentMethodKey === "GOPAY");
 
     if (useCoreApiDirect) {
       const coreParameter: any = {
@@ -410,6 +414,7 @@ export async function createCheckoutToken(data: {
         success: true,
         mode: "snap" as const,
         token: transaction.token,
+        redirectUrl: transaction.redirect_url as string | null,
         orderId: order.id,
         expiryTime: calculatedExpiryTime,
         corePayment: null as CorePaymentPayload | null,

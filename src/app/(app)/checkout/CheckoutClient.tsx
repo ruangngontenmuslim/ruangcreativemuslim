@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Script from "next/script";
 import { useSession } from "next-auth/react";
 import { createCheckoutToken, verifyPayment, cancelPayment } from "@/app/actions/payment";
@@ -82,6 +82,8 @@ export default function CheckoutClient({
     if (!currentOrderId) return;
     setIsCancelLoading(true);
     try {
+      prewarmedRef.current = null;
+      prewarmInFlightRef.current = null;
       setShowCorePaymentModal(false);
       try {
         sessionStorage.removeItem(`core_payment_${currentOrderId}`);
@@ -98,7 +100,28 @@ export default function CheckoutClient({
   const [customerEmail, setCustomerEmail] = useState(initialEmail);
   const [customerPhone, setCustomerPhone] = useState(initialPhone);
 
-  // Preload CheckoutModals (including CorePaymentModal) in background so QR modal opens with 0ms chunk delay
+  // Preconnect to Midtrans hosts (warms DNS + TCP + TLS handshake before user clicks Buy Now)
+  useEffect(() => {
+    const hosts = isProduction
+      ? ["https://app.midtrans.com", "https://api.midtrans.com"]
+      : ["https://app.sandbox.midtrans.com", "https://api.sandbox.midtrans.com"];
+    const created: HTMLLinkElement[] = [];
+    for (const href of hosts) {
+      if (!document.querySelector(`link[rel="preconnect"][href="${href}"]`)) {
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = href;
+        link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+        created.push(link);
+      }
+    }
+    return () => {
+      created.forEach((el) => el.remove());
+    };
+  }, [isProduction]);
+
+  // Preload CheckoutModals (including CorePaymentModal) in background so modal opens with 0ms chunk delay
   useEffect(() => {
     const t = setTimeout(() => {
       import("./CheckoutModals").catch(() => {});
@@ -326,7 +349,164 @@ export default function CheckoutClient({
     };
   }, [paymentState, currentOrderId, showCorePaymentModal]);
 
-  const openSnap = (token: string, orderId: string) => {
+  const checkoutSignature = useMemo(
+    () =>
+      JSON.stringify({
+        type,
+        productId: productId || "",
+        selectedMethod,
+        addons: [...selectedAddons].sort(),
+        voucher: appliedVoucher?.code || "",
+        discountAmount,
+        name: customerName.trim(),
+        email: customerEmail.trim(),
+        phone: customerPhone.trim(),
+      }),
+    [
+      type,
+      productId,
+      selectedMethod,
+      selectedAddons,
+      appliedVoucher?.code,
+      discountAmount,
+      customerName,
+      customerEmail,
+      customerPhone,
+    ]
+  );
+
+  type CheckoutTokenResponse = Awaited<ReturnType<typeof createCheckoutToken>>;
+  const prewarmedRef = useRef<{ signature: string; createdAt: number; res: CheckoutTokenResponse } | null>(null);
+  const prewarmInFlightRef = useRef<{ signature: string; promise: Promise<CheckoutTokenResponse> } | null>(null);
+  const isPayingRef = useRef(false);
+
+  // Silent background pre-create of Midtrans Snap token once buyer fills Buyer Info & ticks BOTH agreement checkboxes.
+  // Eliminates server + DB round-trip delay completely (0 ms click-to-popup when user clicks "Buy Now").
+  useEffect(() => {
+    if (
+      !userIsLoggedIn ||
+      isFreeClaim ||
+      paymentState !== "idle" ||
+      isPayingRef.current ||
+      !agreeToTerms ||
+      !agreeToMarketing ||
+      !customerName.trim() ||
+      !customerEmail.trim() ||
+      !customerPhone.trim() ||
+      showPaymentModal ||
+      showAddonModal ||
+      showVoucherModal
+    ) {
+      return;
+    }
+
+    // Already pre-warmed & fresh (< 5 minutes) for this exact checkout configuration
+    if (
+      prewarmedRef.current &&
+      prewarmedRef.current.signature === checkoutSignature &&
+      Date.now() - prewarmedRef.current.createdAt < 5 * 60 * 1000
+    ) {
+      return;
+    }
+
+    // Already in-flight for this exact signature
+    if (prewarmInFlightRef.current && prewarmInFlightRef.current.signature === checkoutSignature) {
+      return;
+    }
+
+    // Invalidate stale pre-warmed token for any previous configuration
+    if (prewarmedRef.current && prewarmedRef.current.signature !== checkoutSignature) {
+      prewarmedRef.current = null;
+    }
+
+    let cancelled = false;
+    const debounceTimer = setTimeout(() => {
+      if (cancelled || isPayingRef.current) return;
+      const sig = checkoutSignature;
+      const reqPromise = createCheckoutToken({
+        type,
+        productId,
+        paymentMethodKey: selectedMethod,
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim(),
+        addonIds: selectedAddons,
+        voucherCode: appliedVoucher?.code,
+        discountAmount,
+        origin: typeof window !== "undefined" ? window.location.origin : undefined,
+      });
+
+      prewarmInFlightRef.current = { signature: sig, promise: reqPromise };
+
+      reqPromise
+        .then((res) => {
+          if (prewarmInFlightRef.current?.promise === reqPromise) {
+            prewarmInFlightRef.current = null;
+          }
+          if (!cancelled && !isPayingRef.current && res && res.success) {
+            prewarmedRef.current = {
+              signature: sig,
+              createdAt: Date.now(),
+              res,
+            };
+          }
+        })
+        .catch(() => {
+          if (prewarmInFlightRef.current?.promise === reqPromise) {
+            prewarmInFlightRef.current = null;
+          }
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(debounceTimer);
+    };
+  }, [
+    userIsLoggedIn,
+    isFreeClaim,
+    paymentState,
+    agreeToTerms,
+    agreeToMarketing,
+    customerName,
+    customerEmail,
+    customerPhone,
+    showPaymentModal,
+    showAddonModal,
+    showVoucherModal,
+    checkoutSignature,
+    type,
+    productId,
+    selectedMethod,
+    selectedAddons,
+    appliedVoucher?.code,
+    discountAmount,
+  ]);
+
+  const waitForSnapReady = async (maxWaitMs = 2500): Promise<boolean> => {
+    if (typeof window === "undefined") return false;
+    if ((window as any).snap?.pay) return true;
+    const start = Date.now();
+    while (Date.now() - start < maxWaitMs) {
+      await new Promise((r) => setTimeout(r, 80));
+      if ((window as any).snap?.pay) return true;
+    }
+    return false;
+  };
+
+  const openSnap = async (token: string, orderId: string, redirectUrl?: string | null) => {
+    const snapReady = await waitForSnapReady();
+    if (!snapReady) {
+      if (redirectUrl) {
+        window.location.href = redirectUrl;
+        return;
+      }
+      setErrorMessage("Popup pembayaran Midtrans belum siap. Silakan muat ulang halaman lalu coba lagi.");
+      setPaymentState("error");
+      setLoading(false);
+      return;
+    }
+
     (window as any).snap.pay(token, {
       onSuccess: async function () {
         setPaymentState("verifying");
@@ -404,6 +584,28 @@ export default function CheckoutClient({
       return;
     }
 
+    // Grab any pre-warmed / in-flight Snap token BEFORE updating state
+    let readyPrewarm: CheckoutTokenResponse | null = null;
+    if (
+      prewarmedRef.current &&
+      prewarmedRef.current.signature === checkoutSignature &&
+      Date.now() - prewarmedRef.current.createdAt < 5 * 60 * 1000
+    ) {
+      readyPrewarm = prewarmedRef.current.res;
+      prewarmedRef.current = null;
+    }
+
+    let inFlightPromise: Promise<CheckoutTokenResponse> | null = null;
+    if (
+      !readyPrewarm &&
+      prewarmInFlightRef.current &&
+      prewarmInFlightRef.current.signature === checkoutSignature
+    ) {
+      inFlightPromise = prewarmInFlightRef.current.promise;
+      prewarmInFlightRef.current = null;
+    }
+
+    isPayingRef.current = true;
     setLoading(true);
     setErrorMessage("");
 
@@ -421,6 +623,7 @@ export default function CheckoutClient({
           setErrorMessage(res?.error || "Gagal memproses klaim gratis.");
           setPaymentState("error");
           setLoading(false);
+          isPayingRef.current = false;
           return;
         }
 
@@ -429,38 +632,45 @@ export default function CheckoutClient({
         }
         setPaymentState("success");
         setLoading(false);
+        isPayingRef.current = false;
         return;
       } catch (error: any) {
         setErrorMessage(error?.message || "Terjadi kesalahan saat memproses klaim gratis.");
         setPaymentState("error");
         setLoading(false);
+        isPayingRef.current = false;
         return;
       }
     }
 
-    const expectsSnapPopup = selectedMethod !== "QRIS" && selectedMethod !== "GOPAY";
-    if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.show) {
+    // Show instant Snap loading overlay ONLY if we still need to wait on server (skip flicker when pre-warmed token is already ready!)
+    const openedSnapOverlay = !readyPrewarm && typeof window !== "undefined" && Boolean((window as any).snap?.show);
+    if (openedSnapOverlay) {
       try {
         (window as any).snap.show();
       } catch {}
     }
 
     try {
-      const res = await createCheckoutToken({
-        type,
-        productId,
-        paymentMethodKey: selectedMethod,
-        customerName,
-        customerEmail,
-        customerPhone,
-        addonIds: selectedAddons,
-        voucherCode: appliedVoucher?.code,
-        discountAmount,
-        origin: typeof window !== "undefined" ? window.location.origin : undefined,
-      });
+      const res =
+        readyPrewarm ||
+        (inFlightPromise
+          ? await inFlightPromise
+          : await createCheckoutToken({
+              type,
+              productId,
+              paymentMethodKey: selectedMethod,
+              customerName: customerName.trim(),
+              customerEmail: customerEmail.trim(),
+              customerPhone: customerPhone.trim(),
+              addonIds: selectedAddons,
+              voucherCode: appliedVoucher?.code,
+              discountAmount,
+              origin: typeof window !== "undefined" ? window.location.origin : undefined,
+            }));
 
       if (!res || res.success === false) {
-        if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.hide) {
+        if (openedSnapOverlay && typeof window !== "undefined" && (window as any).snap?.hide) {
           try {
             (window as any).snap.hide();
           } catch {}
@@ -468,10 +678,16 @@ export default function CheckoutClient({
         setErrorMessage((res as any)?.error || "Gagal menyiapkan tagihan pembayaran untuk metode ini. Silakan coba metode pembayaran lain atau coba sesaat lagi.");
         setPaymentState("error");
         setLoading(false);
+        isPayingRef.current = false;
         return;
       }
 
       if (res.mode === "core" && res.corePayment && res.orderId) {
+        if (openedSnapOverlay && typeof window !== "undefined" && (window as any).snap?.hide) {
+          try {
+            (window as any).snap.hide();
+          } catch {}
+        }
         setCurrentToken("");
         setCurrentOrderId(res.orderId);
         setCorePayment(res.corePayment);
@@ -491,11 +707,12 @@ export default function CheckoutClient({
         if (res.expiryTime) {
           setExpiryTime(res.expiryTime);
         }
-        openSnap(res.token, res.orderId);
+        await openSnap(res.token, res.orderId, (res as any).redirectUrl);
       }
       setLoading(false);
+      isPayingRef.current = false;
     } catch (error: any) {
-      if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.hide) {
+      if (openedSnapOverlay && typeof window !== "undefined" && (window as any).snap?.hide) {
         try {
           (window as any).snap.hide();
         } catch {}
@@ -507,6 +724,7 @@ export default function CheckoutClient({
       setErrorMessage(msg);
       setPaymentState("error");
       setLoading(false);
+      isPayingRef.current = false;
     }
   };
 
@@ -898,6 +1116,8 @@ export default function CheckoutClient({
                   onClick={
                     paymentState === "error"
                       ? () => {
+                          prewarmedRef.current = null;
+                          prewarmInFlightRef.current = null;
                           setCurrentToken("");
                           setCurrentOrderId("");
                           setCorePayment(null);
@@ -939,6 +1159,8 @@ export default function CheckoutClient({
           customerName={customerName}
           customerPhone={customerPhone}
           onRetryPayment={() => {
+            prewarmedRef.current = null;
+            prewarmInFlightRef.current = null;
             setCurrentToken("");
             setCurrentOrderId("");
             setCorePayment(null);
