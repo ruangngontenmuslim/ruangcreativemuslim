@@ -13,6 +13,19 @@ export interface PaymentMethodDef {
   iconUrls?: string[];
 }
 
+export interface CorePaymentPayload {
+  orderId: string;
+  paymentMethodKey: PaymentMethodKey;
+  grossAmount: number;
+  expiryTime: string;
+  transactionId?: string | null;
+  qrString?: string | null;
+  qrDataUrl?: string | null;
+  qrImageUrl?: string | null;
+  qrFallbackImageUrl?: string | null;
+  deeplinkUrl?: string | null;
+}
+
 export const PAYMENT_METHODS: Record<PaymentMethodKey, PaymentMethodDef> = {
   BCA_VA:      { name: 'BCA Virtual Account', enabled: ['bca_va'], feeType: 'FIXED', fixedFee: 4000, iconUrls: ["https://midtrans-website.al-mp-id-p.cdn.gtflabs.io/uploads/2020/09/fc68a00838f69124fddaf64e30f5e958_ca45aac69ce87ce691c3e6582894b6f0_compressed.png"] },
   BNI_VA:      { name: 'BNI Virtual Account', enabled: ['bni_va'], feeType: 'FIXED', fixedFee: 4000, iconUrls: ["https://midtrans-website.al-mp-id-p.cdn.gtflabs.io/uploads/2020/09/f6f57e9126c57179cf729cc9586e47c0_e26ce4cce944fe379072ae509fe72ec1_compressed.png"] },

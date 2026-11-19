@@ -6,6 +6,7 @@ declare module "midtrans-client" {
   }
   export class CoreApi {
     constructor(options: { isProduction: boolean; serverKey: string; clientKey: string });
+    charge(parameter: Record<string, any>): Promise<Record<string, any>>;
     transaction: Record<string, any>;
   }
   const midtransClient: {

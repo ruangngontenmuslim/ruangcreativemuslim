@@ -11,7 +11,7 @@ import { ClawdVerifyVisual } from "@/components/ui/ClawdLoadingVisuals";
 import { BackButton } from "@/components/ui/BackButton";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { PAYMENT_METHODS, calculatePaymentFees, PaymentMethodKey } from "@/lib/payment-calc";
+import { PAYMENT_METHODS, calculatePaymentFees, PaymentMethodKey, CorePaymentPayload } from "@/lib/payment-calc";
 import type { CheckoutAddonItem } from "./CheckoutModals";
 
 const CheckoutModals = dynamic(() => import("./CheckoutModals"), { ssr: false });
@@ -30,7 +30,14 @@ interface CheckoutClientProps {
   initialPhone: string;
   isLoggedIn?: boolean;
   productImage?: string;
-  existingPendingOrder?: { token: string | null; orderId: string; expiryTime: string; paymentMethodKey: string } | null;
+  existingPendingOrder?: {
+    mode?: "core" | "snap";
+    token: string | null;
+    orderId: string;
+    expiryTime: string;
+    paymentMethodKey: string;
+    corePayment?: CorePaymentPayload | null;
+  } | null;
   availableAddons?: CheckoutAddonItem[];
   includedAddons?: CheckoutAddonItem[];
 }
@@ -75,6 +82,10 @@ export default function CheckoutClient({
     if (!currentOrderId) return;
     setIsCancelLoading(true);
     try {
+      setShowCorePaymentModal(false);
+      try {
+        sessionStorage.removeItem(`core_payment_${currentOrderId}`);
+      } catch {}
       await cancelPayment(currentOrderId);
       window.location.reload();
     } catch (e) {
@@ -86,6 +97,14 @@ export default function CheckoutClient({
   const [customerName, setCustomerName] = useState(initialName);
   const [customerEmail, setCustomerEmail] = useState(initialEmail);
   const [customerPhone, setCustomerPhone] = useState(initialPhone);
+
+  // Preload CheckoutModals (including CorePaymentModal) in background so QR modal opens with 0ms chunk delay
+  useEffect(() => {
+    const t = setTimeout(() => {
+      import("./CheckoutModals").catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, []);
 
   // Restore any draft saved when an unauthenticated guest was redirected to login
   useEffect(() => {
@@ -126,6 +145,29 @@ export default function CheckoutClient({
   const [currentOrderId, setCurrentOrderId] = useState(existingPendingOrder?.orderId || "");
   const [expiryTime, setExpiryTime] = useState(existingPendingOrder?.expiryTime || "");
   const [timeLeft, setTimeLeft] = useState("");
+  const [corePayment, setCorePayment] = useState<CorePaymentPayload | null>(existingPendingOrder?.corePayment || null);
+  const [showCorePaymentModal, setShowCorePaymentModal] = useState(false);
+
+  // Restore cached instant QR/Deeplink payload if page was refreshed during pending Core API order
+  useEffect(() => {
+    if (!existingPendingOrder?.orderId || existingPendingOrder.mode !== "core") return;
+    try {
+      const cachedRaw = sessionStorage.getItem(`core_payment_${existingPendingOrder.orderId}`);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw) as CorePaymentPayload;
+        if (cached && cached.orderId === existingPendingOrder.orderId) {
+          setCorePayment((prev) => ({
+            ...(prev || cached),
+            qrString: cached.qrString || prev?.qrString || null,
+            qrDataUrl: cached.qrDataUrl || prev?.qrDataUrl || null,
+            qrImageUrl: cached.qrImageUrl || prev?.qrImageUrl || null,
+            qrFallbackImageUrl: cached.qrFallbackImageUrl || prev?.qrFallbackImageUrl || null,
+            deeplinkUrl: cached.deeplinkUrl || prev?.deeplinkUrl || null,
+          }));
+        }
+      }
+    } catch {}
+  }, [existingPendingOrder?.orderId, existingPendingOrder?.mode]);
 
   const formatRupiah = (num: number) => {
     return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(num);
@@ -214,6 +256,7 @@ export default function CheckoutClient({
       const distance = targetTime - Date.now();
       if (isNaN(distance) || distance <= 0) {
         setTimeLeft("EXPIRED");
+        setShowCorePaymentModal(false);
         setPaymentState("error");
         setErrorMessage("Waktu pembayaran telah habis. Silakan buat pesanan baru.");
       } else {
@@ -233,7 +276,7 @@ export default function CheckoutClient({
     return () => clearInterval(interval);
   }, [paymentState, expiryTime]);
 
-  // Polling mechanism to check payment status in the background
+  // Polling mechanism + instant check on tab return (visibilitychange) for mobile GoPay/m-Banking
   useEffect(() => {
     if (paymentState !== "pending" || !currentOrderId) return;
 
@@ -243,8 +286,16 @@ export default function CheckoutClient({
         const verifyRes = await verifyPayment(currentOrderId);
         if (!isMounted) return;
         if (verifyRes.success && verifyRes.status === "SUCCESS") {
+          try {
+            sessionStorage.removeItem(`core_payment_${currentOrderId}`);
+          } catch {}
+          setShowCorePaymentModal(false);
           setPaymentState("success");
         } else if (verifyRes.success && verifyRes.status === "FAILED") {
+          try {
+            sessionStorage.removeItem(`core_payment_${currentOrderId}`);
+          } catch {}
+          setShowCorePaymentModal(false);
           setPaymentState("error");
           setErrorMessage("Pesanan telah dibatalkan atau waktu telah habis.");
           setTimeLeft("EXPIRED");
@@ -254,15 +305,26 @@ export default function CheckoutClient({
       }
     };
 
-    checkNow();
+    // Poll every 3s while QRIS/GoPay modal is open, 6s in background; skip t=0 call if modal just opened
+    if (!showCorePaymentModal) {
+      checkNow();
+    }
 
-    const pollInterval = setInterval(checkNow, 6000);
+    const pollInterval = setInterval(checkNow, showCorePaymentModal ? 3000 : 6000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        checkNow();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       isMounted = false;
       clearInterval(pollInterval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [paymentState, currentOrderId]);
+  }, [paymentState, currentOrderId, showCorePaymentModal]);
 
   const openSnap = (token: string, orderId: string) => {
     (window as any).snap.pay(token, {
@@ -376,6 +438,13 @@ export default function CheckoutClient({
       }
     }
 
+    const expectsSnapPopup = selectedMethod !== "QRIS" && selectedMethod !== "GOPAY";
+    if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.show) {
+      try {
+        (window as any).snap.show();
+      } catch {}
+    }
+
     try {
       const res = await createCheckoutToken({
         type,
@@ -391,13 +460,32 @@ export default function CheckoutClient({
       });
 
       if (!res || res.success === false) {
+        if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.hide) {
+          try {
+            (window as any).snap.hide();
+          } catch {}
+        }
         setErrorMessage((res as any)?.error || "Gagal menyiapkan tagihan pembayaran untuk metode ini. Silakan coba metode pembayaran lain atau coba sesaat lagi.");
         setPaymentState("error");
         setLoading(false);
         return;
       }
 
-      if (res?.token && res?.orderId) {
+      if (res.mode === "core" && res.corePayment && res.orderId) {
+        setCurrentToken("");
+        setCurrentOrderId(res.orderId);
+        setCorePayment(res.corePayment);
+        if (res.expiryTime) {
+          setExpiryTime(res.expiryTime);
+        }
+        try {
+          sessionStorage.setItem(`core_payment_${res.orderId}`, JSON.stringify(res.corePayment));
+        } catch {}
+        setPaymentState("pending");
+        setShowCorePaymentModal(true);
+      } else if (res?.token && res?.orderId) {
+        setCorePayment(null);
+        setShowCorePaymentModal(false);
         setCurrentToken(res.token);
         setCurrentOrderId(res.orderId);
         if (res.expiryTime) {
@@ -407,6 +495,11 @@ export default function CheckoutClient({
       }
       setLoading(false);
     } catch (error: any) {
+      if (expectsSnapPopup && typeof window !== "undefined" && (window as any).snap?.hide) {
+        try {
+          (window as any).snap.hide();
+        } catch {}
+      }
       let msg = error?.message || "Terjadi kesalahan saat memproses pembayaran.";
       if (msg.includes("Minified React error") || msg.includes("react.dev")) {
         msg = "Gagal menyiapkan tagihan pembayaran untuk metode ini. Silakan coba metode pembayaran lain atau coba sesaat lagi.";
@@ -761,19 +854,37 @@ export default function CheckoutClient({
                 </button>
                 <button
                   onClick={async () => {
+                    let latestCorePayment = corePayment;
                     if (currentOrderId) {
                       setIsCancelLoading(true);
                       try {
                         const checkRes = await verifyPayment(currentOrderId);
                         if (checkRes.success && checkRes.status === "SUCCESS") {
+                          setShowCorePaymentModal(false);
                           setPaymentState("success");
                           setIsCancelLoading(false);
                           return;
                         }
+                        if (checkRes.success && checkRes.status === "FAILED") {
+                          setShowCorePaymentModal(false);
+                          setPaymentState("error");
+                          setErrorMessage("Pesanan telah dibatalkan atau waktu telah habis.");
+                          setTimeLeft("EXPIRED");
+                          setIsCancelLoading(false);
+                          return;
+                        }
+                        if ((checkRes as any).corePayment && !latestCorePayment) {
+                          latestCorePayment = (checkRes as any).corePayment;
+                          setCorePayment(latestCorePayment);
+                        }
                       } catch {}
                       setIsCancelLoading(false);
                     }
-                    openSnap(currentToken, currentOrderId);
+                    if (latestCorePayment) {
+                      setShowCorePaymentModal(true);
+                    } else if (currentToken) {
+                      openSnap(currentToken, currentOrderId);
+                    }
                   }}
                   disabled={isCancelLoading}
                   className="flex-1 text-white font-bold py-3.5 px-2 rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20 bg-[#f97316] hover:bg-[#ea580c] dark:bg-[#f97316] dark:hover:bg-[#fb923c]"
@@ -789,6 +900,8 @@ export default function CheckoutClient({
                       ? () => {
                           setCurrentToken("");
                           setCurrentOrderId("");
+                          setCorePayment(null);
+                          setShowCorePaymentModal(false);
                           handlePay();
                         }
                       : handlePay
@@ -813,14 +926,14 @@ export default function CheckoutClient({
         </div>
       </div>
 
-      {(showAddonModal || showVoucherModal || showPaymentModal || isIncludedModalOpen || paymentState === "success" || paymentState === "error") && (
+      {(showAddonModal || showVoucherModal || showPaymentModal || isIncludedModalOpen || showCorePaymentModal || paymentState === "success" || paymentState === "error") && (
         <CheckoutModals
           type={type}
           productId={productId}
           productSlug={productSlug}
           currentOrderId={currentOrderId}
           itemName={itemName}
-          grossAmount={grossAmount}
+          grossAmount={corePayment?.grossAmount || grossAmount}
           errorMessage={errorMessage}
           customerEmail={customerEmail}
           customerName={customerName}
@@ -828,6 +941,8 @@ export default function CheckoutClient({
           onRetryPayment={() => {
             setCurrentToken("");
             setCurrentOrderId("");
+            setCorePayment(null);
+            setShowCorePaymentModal(false);
             setErrorMessage("");
             setPaymentState("idle");
             handlePay();
@@ -861,6 +976,35 @@ export default function CheckoutClient({
           setIsIncludedModalOpen={setIsIncludedModalOpen}
           includedAddons={includedAddons}
           formatRupiah={formatRupiah}
+          showCorePaymentModal={showCorePaymentModal}
+          corePayment={corePayment}
+          timeLeft={timeLeft}
+          onCloseCorePaymentModal={() => setShowCorePaymentModal(false)}
+          onCheckCorePaymentStatus={async () => {
+            if (!currentOrderId) return "PENDING";
+            const verifyRes = await verifyPayment(currentOrderId);
+            if (verifyRes.success && verifyRes.status === "SUCCESS") {
+              try {
+                sessionStorage.removeItem(`core_payment_${currentOrderId}`);
+              } catch {}
+              setShowCorePaymentModal(false);
+              setPaymentState("success");
+              return "SUCCESS";
+            }
+            if (verifyRes.success && verifyRes.status === "FAILED") {
+              try {
+                sessionStorage.removeItem(`core_payment_${currentOrderId}`);
+              } catch {}
+              setShowCorePaymentModal(false);
+              setPaymentState("error");
+              setErrorMessage("Pesanan telah dibatalkan atau waktu telah habis.");
+              setTimeLeft("EXPIRED");
+              return "FAILED";
+            }
+            return "PENDING";
+          }}
+          onCancelCoreOrder={handleCancelPayment}
+          isCancelLoading={isCancelLoading}
         />
       )}
     </div>

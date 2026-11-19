@@ -267,11 +267,15 @@ export async function getCheckoutDetailsAction(type: string, productId?: string)
     }));
 
   if (verifyRes && verifyRes.success && verifyRes.status === "PENDING" && verifyRes.expiryTime && pendingDbOrder) {
+    const isSnapPending = Boolean(pendingDbOrder.paymentUrl && pendingDbOrder.paymentUrl.includes("/snap/"));
+    const isCorePending = !isSnapPending && Boolean((verifyRes as any).corePayment);
     existingPendingOrder = {
-      token: pendingDbOrder.midtransId,
+      mode: (isCorePending ? "core" : "snap") as "core" | "snap",
+      token: isSnapPending ? pendingDbOrder.midtransId : null,
       orderId: pendingDbOrder.id,
       expiryTime: verifyRes.expiryTime,
-      paymentMethodKey: pendingDbOrder.paymentMethod || "QRIS"
+      paymentMethodKey: pendingDbOrder.paymentMethod || "QRIS",
+      corePayment: (verifyRes as any).corePayment || null,
     };
   }
 

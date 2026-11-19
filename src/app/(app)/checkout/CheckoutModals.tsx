@@ -4,9 +4,10 @@ import React from "react";
 import Button from "@/components/ui/Button";
 import Link from "next/link";
 import { Loader2, CheckCircle2, X, CreditCard, AlertCircle, MessageSquare, RefreshCw, Sparkles, Search, Bot } from "lucide-react";
-import { PAYMENT_METHODS, PaymentMethodKey } from "@/lib/payment-calc";
+import { PAYMENT_METHODS, PaymentMethodKey, CorePaymentPayload } from "@/lib/payment-calc";
 import { revalidateAfterPurchaseAction } from "@/app/actions/checkout";
 import { ClawdSuccessVisual, ClawdErrorVisual } from "@/components/ui/ClawdLoadingVisuals";
+import CorePaymentModal from "./CorePaymentModal";
 
 export interface CheckoutAddonItem {
   id: string;
@@ -56,6 +57,13 @@ interface CheckoutModalsProps {
   setIsIncludedModalOpen: (v: boolean) => void;
   includedAddons: CheckoutAddonItem[];
   formatRupiah: (num: number) => string;
+  showCorePaymentModal?: boolean;
+  corePayment?: CorePaymentPayload | null;
+  timeLeft?: string;
+  onCloseCorePaymentModal?: () => void;
+  onCheckCorePaymentStatus?: () => Promise<"SUCCESS" | "PENDING" | "FAILED">;
+  onCancelCoreOrder?: () => Promise<void>;
+  isCancelLoading?: boolean;
 }
 
 export default function CheckoutModals({
@@ -96,6 +104,13 @@ export default function CheckoutModals({
   setIsIncludedModalOpen,
   includedAddons,
   formatRupiah,
+  showCorePaymentModal = false,
+  corePayment = null,
+  timeLeft = "",
+  onCloseCorePaymentModal,
+  onCheckCorePaymentStatus,
+  onCancelCoreOrder,
+  isCancelLoading = false,
 }: CheckoutModalsProps) {
   return (
     <>
@@ -240,6 +255,19 @@ export default function CheckoutModals({
             </div>
           </div>
         </div>
+      )}
+
+      {showCorePaymentModal && corePayment && paymentState === "pending" && onCloseCorePaymentModal && onCheckCorePaymentStatus && onCancelCoreOrder && (
+        <CorePaymentModal
+          payment={corePayment}
+          itemName={itemName || "Produk Digital"}
+          timeLeft={timeLeft}
+          formatRupiah={formatRupiah}
+          onClose={onCloseCorePaymentModal}
+          onCheckStatus={onCheckCorePaymentStatus}
+          onCancelOrder={onCancelCoreOrder}
+          isCancelLoading={isCancelLoading}
+        />
       )}
 
       {paymentState === "success" && (
