@@ -42,14 +42,12 @@ async function assertAdmin() {
 
 function safeRevalidateTag(tag: string) {
   try {
-    (revalidateTag as any)(tag);
-  } catch {}
-  try {
-    (revalidateTag as any)(tag, "default");
-  } catch {}
-  try {
-    (updateTag as any)(tag);
-  } catch {}
+    updateTag(tag);
+  } catch {
+    try {
+      revalidateTag(tag, { expire: 0 });
+    } catch {}
+  }
 }
 
 function revalidateAdminConfig() {
@@ -429,12 +427,21 @@ export async function toggleProductStatus(id: string, isActive: boolean) {
 
 export async function reorderProducts(orderedIds: string[]) {
   await assertAdmin();
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    return { success: false, error: "Daftar urutan produk tidak valid." };
+  }
+  const cleanIds = Array.from(
+    new Set(orderedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0))
+  );
+  const serialized = JSON.stringify(cleanIds);
+
   await prisma.appSetting.upsert({
     where: { key: "EBOOK_SORT_ORDER" },
-    update: { value: JSON.stringify(orderedIds) },
-    create: { key: "EBOOK_SORT_ORDER", value: JSON.stringify(orderedIds) },
+    update: { value: serialized },
+    create: { key: "EBOOK_SORT_ORDER", value: serialized },
   });
   revalidateEbookCatalog();
+  return { success: true, orderedIds: cleanIds };
 }
 
 export async function createProduct(data: any) {
@@ -617,11 +624,15 @@ export async function duplicateProduct(id: string) {
       },
     });
 
-    // Update urutan katalog (PRODUCT_SORT_ORDER) agar tepat di sebelah produk asli
+    // Update urutan katalog (EBOOK_SORT_ORDER) agar tepat di sebelah produk asli
     try {
-      const sortSetting = await prisma.appSetting.findUnique({
-        where: { key: "PRODUCT_SORT_ORDER" },
+      const sortSettings = await prisma.appSetting.findMany({
+        where: { key: { in: ["EBOOK_SORT_ORDER", "PRODUCT_SORT_ORDER"] } },
       });
+      const sortSetting =
+        sortSettings.find((s) => s.key === "EBOOK_SORT_ORDER" && s.value) ||
+        sortSettings.find((s) => s.key === "PRODUCT_SORT_ORDER" && s.value);
+
       if (sortSetting?.value) {
         const orderIds: string[] = JSON.parse(sortSetting.value);
         const originalIndex = orderIds.indexOf(id);
@@ -630,13 +641,15 @@ export async function duplicateProduct(id: string) {
         } else {
           orderIds.unshift(newProduct.id);
         }
-        await prisma.appSetting.update({
-          where: { key: "PRODUCT_SORT_ORDER" },
-          data: { value: JSON.stringify(orderIds) },
+        const serialized = JSON.stringify(orderIds);
+        await prisma.appSetting.upsert({
+          where: { key: "EBOOK_SORT_ORDER" },
+          update: { value: serialized },
+          create: { key: "EBOOK_SORT_ORDER", value: serialized },
         });
       }
     } catch (e) {
-      console.error("Gagal update PRODUCT_SORT_ORDER saat duplikat:", e);
+      console.error("Gagal update EBOOK_SORT_ORDER saat duplikat:", e);
     }
 
     revalidateEbookCatalog(uniqueSlug);

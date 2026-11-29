@@ -19,7 +19,7 @@ export async function queryCategories() {
 }
 
 export async function queryProducts() {
-  const [rawProducts, sortSetting] = await Promise.all([
+  const [rawProducts, sortSettings] = await Promise.all([
     prisma.digitalProduct.findMany({
       select: {
         id: true,
@@ -54,20 +54,27 @@ export async function queryProducts() {
       },
       orderBy: { createdAt: "desc" }
     }),
-    prisma.appSetting.findUnique({ where: { key: "PRODUCT_SORT_ORDER" } })
+    prisma.appSetting.findMany({
+      where: { key: { in: ["EBOOK_SORT_ORDER", "PRODUCT_SORT_ORDER"] } },
+    }).catch(() => []),
   ]);
 
   const withBuyers = await attachComputedBuyerCounts(rawProducts);
   const products = await attachLightweightCovers(withBuyers, false);
+
+  const sortSetting =
+    sortSettings.find((s) => s.key === "EBOOK_SORT_ORDER" && s.value) ||
+    sortSettings.find((s) => s.key === "PRODUCT_SORT_ORDER" && s.value);
 
   if (sortSetting?.value) {
     try {
       const orderIds: string[] = JSON.parse(sortSetting.value);
       const orderMap = new Map(orderIds.map((id, index) => [id, index]));
       return [...products].sort((a, b) => {
-        const indexA = orderMap.has(a.id) ? orderMap.get(a.id)! : 9999;
-        const indexB = orderMap.has(b.id) ? orderMap.get(b.id)! : 9999;
-        return indexA - indexB;
+        const indexA = orderMap.has(a.id) ? orderMap.get(a.id)! : 999999;
+        const indexB = orderMap.has(b.id) ? orderMap.get(b.id)! : 999999;
+        if (indexA !== indexB) return indexA - indexB;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
     } catch (e) {
       console.error("Error sorting products in admin settings:", e);

@@ -43,16 +43,44 @@ const CATALOG_PRODUCT_SELECT = {
   _count: { select: { owners: true, favorites: true } },
 } as const;
 
+function applyProductSortOrder<T extends { id: string; createdAt: Date | string }>(
+  products: T[],
+  sortSettings: Array<{ key: string; value: string | null }>
+): T[] {
+  const sortSetting =
+    sortSettings.find((s) => s.key === "EBOOK_SORT_ORDER" && s.value) ||
+    sortSettings.find((s) => s.key === "PRODUCT_SORT_ORDER" && s.value);
+
+  if (sortSetting?.value) {
+    try {
+      const orderIds: string[] = JSON.parse(sortSetting.value);
+      const orderMap = new Map<string, number>();
+      orderIds.forEach((id, idx) => orderMap.set(id, idx));
+
+      return [...products].sort((a, b) => {
+        const orderA = orderMap.has(a.id) ? orderMap.get(a.id)! : 999999;
+        const orderB = orderMap.has(b.id) ? orderMap.get(b.id)! : 999999;
+        if (orderA !== orderB) return orderA - orderB;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+    } catch {}
+  }
+
+  return products;
+}
+
 const getCachedDigitalProductsList = unstable_cache(
   async () => {
-    const [rawProducts, sortSetting] = await Promise.all([
+    const [rawProducts, sortSettings] = await Promise.all([
       prisma.digitalProduct.findMany({
         where: { isActive: true },
         take: 100,
         select: CATALOG_PRODUCT_SELECT,
         orderBy: { createdAt: "desc" },
       }),
-      prisma.appSetting.findUnique({ where: { key: "EBOOK_SORT_ORDER" } }).catch(() => null),
+      prisma.appSetting.findMany({
+        where: { key: { in: ["EBOOK_SORT_ORDER", "PRODUCT_SORT_ORDER"] } },
+      }).catch(() => []),
     ]);
 
     const [withBuyers, withCovers] = await Promise.all([
@@ -65,22 +93,7 @@ const getCachedDigitalProductsList = unstable_cache(
       return cov ? { ...p, coverUrl: cov.coverUrl } : p;
     });
 
-    if (sortSetting?.value) {
-      try {
-        const orderIds: string[] = JSON.parse(sortSetting.value);
-        const orderMap = new Map<string, number>();
-        orderIds.forEach((id, idx) => orderMap.set(id, idx));
-
-        return [...products].sort((a, b) => {
-          const orderA = orderMap.has(a.id) ? orderMap.get(a.id)! : 999999;
-          const orderB = orderMap.has(b.id) ? orderMap.get(b.id)! : 999999;
-          if (orderA !== orderB) return orderA - orderB;
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        });
-      } catch {}
-    }
-
-    return products;
+    return applyProductSortOrder(products, sortSettings);
   },
   ["digital-products-list-v2"],
   { revalidate: 3600, tags: ["ebook-catalog"] }
@@ -137,14 +150,20 @@ export async function getRuangBelajarDataAction() {
   let products = cachedProducts;
   if (!products || products.length === 0) {
     try {
-      const rawFallback = await prisma.digitalProduct.findMany({
-        where: { isActive: true },
-        take: 100,
-        select: CATALOG_PRODUCT_SELECT,
-        orderBy: { createdAt: "desc" },
-      });
+      const [rawFallback, sortSettings] = await Promise.all([
+        prisma.digitalProduct.findMany({
+          where: { isActive: true },
+          take: 100,
+          select: CATALOG_PRODUCT_SELECT,
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.appSetting.findMany({
+          where: { key: { in: ["EBOOK_SORT_ORDER", "PRODUCT_SORT_ORDER"] } },
+        }).catch(() => []),
+      ]);
       const withBuyers = await attachComputedBuyerCounts(rawFallback);
-      products = await attachLightweightCovers(withBuyers, false);
+      const withCovers = await attachLightweightCovers(withBuyers, false);
+      products = applyProductSortOrder(withCovers, sortSettings);
     } catch (e) {
       console.error("Fallback fetch products error:", e);
       products = [];

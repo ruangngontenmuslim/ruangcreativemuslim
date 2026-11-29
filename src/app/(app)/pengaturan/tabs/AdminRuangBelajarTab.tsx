@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import toast from "react-hot-toast";
@@ -41,6 +41,8 @@ export function AdminRuangBelajarTab({
 }) {
   const router = useRouter();
   const [productList, setProductList] = useState(products || []);
+  const reorderSeqRef = useRef(0);
+  const isReorderingRef = useRef(false);
   const [openMenuProductId, setOpenMenuProductId] = useState<string | null>(null);
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
@@ -61,7 +63,9 @@ export function AdminRuangBelajarTab({
   const [showGlobalVoucherModal, setShowGlobalVoucherModal] = useState(false);
 
   useEffect(() => {
-    setProductList(products || []);
+    if (!isReorderingRef.current) {
+      setProductList(products || []);
+    }
   }, [products]);
 
   const handleCoverUpload = async (
@@ -260,7 +264,7 @@ export function AdminRuangBelajarTab({
             return (
               <div
                 key={prod.id}
-                draggable
+                draggable={openMenuProductId !== prod.id}
                 onDragStart={(e) => {
                   setDraggedIdx(index);
                   e.dataTransfer.effectAllowed = "move";
@@ -281,23 +285,71 @@ export function AdminRuangBelajarTab({
                 onDrop={async (e) => {
                   e.preventDefault();
                   setDragOverIdx(null);
-                  if (draggedIdx === null || draggedIdx === index) return;
 
+                  let sourceIdx = draggedIdx;
+                  if (sourceIdx === null) {
+                    const draggedId = e.dataTransfer.getData("text/plain");
+                    if (draggedId) {
+                      const foundIdx = productList.findIndex(
+                        (p: any) => p.id === draggedId
+                      );
+                      if (foundIdx !== -1) sourceIdx = foundIdx;
+                    }
+                  }
+
+                  if (sourceIdx === null || sourceIdx === index) {
+                    setDraggedIdx(null);
+                    return;
+                  }
+
+                  const previousItems = [...productList];
                   const newItems = [...productList];
-                  const [draggedItem] = newItems.splice(draggedIdx, 1);
+                  const [draggedItem] = newItems.splice(sourceIdx, 1);
                   newItems.splice(index, 0, draggedItem);
+
+                  const seq = ++reorderSeqRef.current;
+                  isReorderingRef.current = true;
 
                   setProductList(newItems);
                   setDraggedIdx(null);
 
+                  // Sinkronkan cache SWR lokal secara optimistic agar tidak berkedip saat navigasi tab
+                  mutate(
+                    "pengaturan",
+                    (current: any) =>
+                      current?.adminData
+                        ? {
+                            ...current,
+                            adminData: {
+                              ...current.adminData,
+                              products: newItems,
+                            },
+                          }
+                        : current,
+                    { revalidate: false }
+                  );
+
                   const orderedIds = newItems.map((p: any) => p.id);
                   try {
-                    await reorderProducts(orderedIds);
-                    mutate("pengaturan");
-                    router.refresh();
-                    toast.success("Urutan E-Book berhasil diperbarui!");
+                    const res = await reorderProducts(orderedIds);
+                    if (res && res.success === false) {
+                      throw new Error(res.error || "Gagal menyimpan urutan e-book.");
+                    }
+
+                    if (seq === reorderSeqRef.current) {
+                      isReorderingRef.current = false;
+                      await mutate("pengaturan");
+                      mutate("ruangBelajar");
+                      router.refresh();
+                      toast.success("Urutan E-Book berhasil diperbarui!");
+                    }
                   } catch {
-                    toast.error("Gagal menyimpan urutan e-book.");
+                    if (seq === reorderSeqRef.current) {
+                      isReorderingRef.current = false;
+                      setProductList(previousItems);
+                      mutate("pengaturan");
+                      toast.error("Gagal menyimpan urutan e-book.");
+                    }
                   }
                 }}
                 onDragEnd={() => {
@@ -414,6 +466,7 @@ export function AdminRuangBelajarTab({
                                         return [res.product, ...current];
                                       });
                                       mutate("pengaturan");
+                                      mutate("ruangBelajar");
                                       router.refresh();
                                       toast.success(`Produk "${res.product.title}" berhasil diduplikasi!`);
                                     } else {
@@ -447,6 +500,7 @@ export function AdminRuangBelajarTab({
                                   try {
                                     await toggleProductStatus(prod.id, newStatus);
                                     mutate("pengaturan");
+                                    mutate("ruangBelajar");
                                     router.refresh();
                                     toast.success(
                                       newStatus
@@ -490,6 +544,7 @@ export function AdminRuangBelajarTab({
                                     setLoading(true);
                                     await deleteProduct(prod.id);
                                     mutate("pengaturan");
+                                    mutate("ruangBelajar");
                                     router.refresh();
                                     setLoading(false);
                                   }
