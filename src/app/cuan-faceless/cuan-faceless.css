@@ -1,0 +1,251 @@
+@import "@fontsource/bricolage-grotesque/500.css";
+@import "@fontsource/bricolage-grotesque/600.css";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/bricolage-grotesque/800.css";
+
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+
+html:has(.cf-outer-bg) {
+  scroll-behavior: smooth;
+}
+
+.cf-font-display {
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+}
+
+.cf-font-body {
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+
+.cf-grid-bg {
+  background-color: #F9FAF6;
+  background-image:
+    linear-gradient(to right, rgba(39, 45, 57, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(39, 45, 57, 0.06) 1px, transparent 1px);
+  background-size: calc(100% / 14) 28px;
+  background-position: -1px 0;
+}
+
+@media (min-width: 640px) {
+  .cf-grid-bg {
+    background-size: calc(100% / 24) 28.25px;
+    background-position: -1px 0;
+  }
+}
+
+.cf-outer-bg {
+  background-color: #EEF0F4;
+}
+
+.cf-heading-shadow {
+  text-shadow: 0 2px 3px rgba(39, 45, 57, 0.14);
+}
+
+.cf-eyebrow {
+  background-color: #DCE888;
+  color: #272D39;
+  box-shadow: 0 3px 6px rgba(39, 45, 57, 0.16);
+}
+
+.cf-card {
+  background-color: #FFFFFF;
+  border: 2px solid #272D39;
+  border-radius: 18px;
+  box-shadow: 4px 6px 0 #282E3B;
+}
+
+.cf-dashed-box {
+  background-color: #FFFFFF;
+  border: 1.75px dashed #272D39;
+  border-radius: 14px;
+}
+
+@keyframes cfCtaPulseTilted {
+  0%, 100% {
+    transform: rotate(-1.5deg) scale(1);
+    box-shadow: 0 5px 0 #282E3B;
+  }
+  50% {
+    transform: rotate(-1.5deg) translateY(-2px) scale(1.028);
+    box-shadow: 0 7px 0 #282E3B;
+  }
+}
+
+@keyframes cfCtaPulseStraight {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 5px 0 #282E3B;
+  }
+  50% {
+    transform: translateY(-2px) scale(1.018);
+    box-shadow: 0 7px 0 #282E3B;
+  }
+}
+
+.cf-cta-btn {
+  background-color: #DCE888;
+  color: #272D39;
+  border: 2px solid #272D39;
+  box-shadow: 0 5px 0 #282E3B;
+  transform: rotate(-1.5deg);
+  animation: cfCtaPulseTilted 2.4s ease-in-out infinite;
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.cf-cta-btn:hover {
+  animation: none;
+  transform: rotate(0deg) translateY(-2px) scale(1.02);
+  box-shadow: 0 7px 0 #282E3B;
+}
+
+.cf-cta-btn:active {
+  animation: none;
+  transform: rotate(-0.5deg) translateY(2px) scale(0.99);
+  box-shadow: 0 2px 0 #282E3B;
+}
+
+.cf-cta-btn-card {
+  background-color: #DCE888;
+  color: #272D39;
+  border: 2px solid #272D39;
+  box-shadow: 0 5px 0 #282E3B;
+  animation: cfCtaPulseStraight 2.5s ease-in-out infinite;
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.cf-cta-btn-card:hover {
+  animation: none;
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 7px 0 #282E3B;
+}
+
+.cf-cta-btn-card:active {
+  animation: none;
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 2px 0 #282E3B;
+}
+
+.cf-badge-tilted {
+  background-color: #DCE888;
+  color: #272D39;
+  border: 2px solid #272D39;
+  box-shadow: 0 5px 0 #282E3B;
+  transform: rotate(-1.5deg);
+}
+
+.cf-price-outlined {
+  color: #DCE888;
+  -webkit-text-stroke: 3.5px #272D39;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #282E3B;
+}
+
+@media (max-width: 639px) {
+  .cf-price-outlined {
+    -webkit-text-stroke: 2.75px #272D39;
+    text-shadow: 0 2.5px 0 #282E3B;
+  }
+}
+
+@keyframes cfArrowLeft {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(6px, 8px);
+  }
+}
+
+@keyframes cfArrowCenter {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0, 10px);
+  }
+}
+
+@keyframes cfArrowRight {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-6px, 8px);
+  }
+}
+
+.cf-arrow-left {
+  animation: cfArrowLeft 0.72s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+.cf-arrow-center {
+  animation: cfArrowCenter 0.72s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+.cf-arrow-right {
+  animation: cfArrowRight 0.72s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-arrow-left,
+  .cf-arrow-center,
+  .cf-arrow-right,
+  .cf-flip-top,
+  .cf-flip-bottom,
+  .cf-cta-btn,
+  .cf-cta-btn-card {
+    animation: none;
+  }
+}
+
+/* =====================================================
+   3D Split-Flap Flip Clock Animation
+   ===================================================== */
+.cf-flip-unit {
+  perspective: 360px;
+}
+
+@keyframes cfFlipTopDown {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.72);
+  }
+}
+
+@keyframes cfFlipBottomUnfold {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.75);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+.cf-flip-top {
+  transform-origin: center bottom;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: cfFlipTopDown 260ms cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards;
+  will-change: transform;
+}
+
+.cf-flip-bottom {
+  transform-origin: center top;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateX(90deg);
+  animation: cfFlipBottomUnfold 260ms cubic-bezier(0.15, 0.45, 0.28, 1) 260ms forwards;
+  will-change: transform;
+}

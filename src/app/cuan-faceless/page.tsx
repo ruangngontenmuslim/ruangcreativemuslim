@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Flame } from "lucide-react";
+import "./cuan-faceless.css";
 import { CuanFacelessNavbar } from "./CuanFacelessNavbar";
-import { ClawdPromoCallout } from "./ClawdPromoCallout";
+import { PromoCountdownCard } from "./PromoCountdownCard";
+import { getPricingPackagesAction } from "@/app/actions/pengaturan";
+import { INITIAL_PACKAGES, mergePricingConfig } from "@/lib/pricing-packages";
+import {
+  buildExpandedPlrFeatures,
+  getPlrValueBreakdown,
+  highlightCardPhrases,
+} from "./pricingValueHelpers";
 
 export const metadata: Metadata = {
-  title: "Cara Dapatin Cuan dari Produk Digital Lewat Konten Faceless | ruangcreativemuslim",
-  description: "Cara dapatin cuan dari produk digital lewat konten faceless. Bonus 8 tools untuk ngonten dan riset Instagram, TikTok, Facebook, dan YouTube.",
+  title:
+    "Mau Hasilin Jutaan hingga 2 Digit dari Sosmed Tanpa Nunjukin Wajah? | ruangcreativemuslim",
+  description:
+    "Cukup 1-2 jam sehari, mulai bangun akun faceless dan bisnis produk digital dari nol. Lengkap dengan 11 bonus spesial (7 produk siap jual ulang/PLR) & bimbingan private 1-on-1 WhatsApp.",
   openGraph: {
-    title: "Cara Dapatin Cuan dari Produk Digital Lewat Konten Faceless",
-    description: "Belajar menghasilkan uang dari produk digital tanpa harus tampil wajah. Cukup modal HP dan internet!",
+    title:
+      "Mau Hasilin Jutaan hingga 2 Digit dari Sosmed? Nggak Harus Nunjukin Wajah, Nggak Harus Resign.",
+    description:
+      "Cukup 1-2 jam sehari, mulai bangun akun faceless dari nol hingga jadi sumber penghasilan jangka panjang. Bonus 11 resource + Bimbingan Private WA.",
     url: "https://www.ruangcreativemuslim.com/cuan-faceless",
     siteName: "ruangcreativemuslim",
     images: [
@@ -18,7 +29,7 @@ export const metadata: Metadata = {
         url: "/img_paket/paket_ebook.png",
         width: 1200,
         height: 630,
-        alt: "Cara Dapatin Cuan dari Produk Digital Lewat Konten Faceless",
+        alt: "Strategi Faceless Creator - ruangcreativemuslim",
       },
     ],
     locale: "id_ID",
@@ -26,630 +37,1444 @@ export const metadata: Metadata = {
   },
 };
 
-export default function CuanFacelessLandingPage() {
-  return (
-    <div className="w-full min-h-screen bg-[#EEF2F6] dark:bg-[#050814] flex justify-center -mt-16 -mb-1 font-sans selection:bg-amber-300 selection:text-gray-950 transition-colors duration-200">
+const CHECKOUT_HREF = "/checkout?type=PRO_BOOK_PRO";
 
-      {/* Centered Canvas Container (Lebar Pas ~680px dengan Batas Kiri-Kanan) */}
-      <div className="w-full max-w-[680px] min-h-screen bg-white dark:bg-[#0A1128] border-x border-gray-200/90 dark:border-[#1E2640] shadow-[0_0_30px_rgba(0,0,0,0.03)] dark:shadow-[0_0_40px_rgba(0,0,0,0.5)] flex flex-col justify-between transition-colors duration-200">
-        
-        {/* Top Header Inside the Canvas (Sticky & Bounded Strictly Within 680px Canvas Borders) */}
+function OliveCheckCircle({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`w-[24px] h-[24px] sm:w-[26px] sm:h-[26px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] inline-flex items-center justify-center shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 16 16"
+        fill="none"
+        className="w-3.5 h-3.5 text-[#FFFFFF]"
+      >
+        <path
+          d="M3.5 8.5L6.5 11.5L12.5 4.75"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+function OliveNumberCircle({ number }: { number: number }) {
+  return (
+    <span
+      className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] text-[#FFFFFF] inline-flex items-center justify-center shrink-0 font-bold text-[13px] sm:text-[14px] leading-none"
+      aria-hidden="true"
+    >
+      {number}
+    </span>
+  );
+}
+
+function SectionEyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="cf-eyebrow inline-flex items-center px-4 sm:px-5 py-1.5 rounded-full text-[13px] sm:text-[15px] font-medium tracking-[-0.01em] w-fit">
+      {children}
+    </span>
+  );
+}
+
+export default async function CuanFacelessLandingPage() {
+  let rawPricingConfig: unknown = null;
+  try {
+    rawPricingConfig = await getPricingPackagesAction();
+  } catch {
+    rawPricingConfig = null;
+  }
+
+  const pricingConfig = mergePricingConfig(rawPricingConfig);
+  const basicPackage =
+    pricingConfig.packages?.PRO_BOOK || INITIAL_PACKAGES.PRO_BOOK;
+  const plrPackage =
+    pricingConfig.packages?.PRO_BOOK_PRO || INITIAL_PACKAGES.PRO_BOOK_PRO;
+  const rawPlrFeatures = Array.isArray(plrPackage.features)
+    ? plrPackage.features.filter((f) => typeof f === "string" && f.trim() !== "")
+    : [];
+  const rawBasicFeatures = Array.isArray(basicPackage?.features)
+    ? basicPackage.features.filter((f) => typeof f === "string" && f.trim() !== "")
+    : [];
+  const expandedPlrFeatures = buildExpandedPlrFeatures(
+    rawPlrFeatures,
+    rawBasicFeatures
+  );
+  const valueBreakdown = await getPlrValueBreakdown(
+    plrPackage.bundledProductIds,
+    plrPackage.price,
+    plrPackage.discountLabel
+  );
+  const priceLabelShort =
+    plrPackage.price >= 1000 && plrPackage.price % 1000 === 0
+      ? `Rp ${plrPackage.price / 1000}rb`
+      : `Rp ${plrPackage.price.toLocaleString("id-ID")}`;
+
+  return (
+    <div className="cf-outer-bg cf-font-body w-full min-h-screen flex justify-center -mt-16 -mb-1 text-[#272D39] selection:bg-[#DCE888] selection:text-[#272D39]">
+      {/* Centered Canvas Container (Lebar Tetap 680px dengan Grid Background #F9FAF6) */}
+      <div className="cf-grid-bg w-full max-w-[680px] min-h-screen border-x border-[#272D39]/15 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
+        {/* Sticky Top Navbar Inside Canvas */}
         <CuanFacelessNavbar />
 
-        {/* Hero Section Container */}
-        <main className="flex-1 w-full px-5 sm:px-8 py-2 flex flex-col items-center text-center">
-          
-          {/* Promo Pill Link (Identik dengan Homepage Tools) */}
-          <Link
-            href="/?pricing=true&cat=ebook"
-            className="group inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold border border-amber-500/30 bg-amber-500/5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/50 transition-all duration-200 mb-3 mt-1 select-none shadow-xs active:scale-95"
-          >
-            <Flame
-              className="w-3.5 h-3.5 text-amber-500 fill-amber-500 animate-pulse"
-            />
-            <span>PROMO hingga 95%</span>
-            <span className="ml-0.5 text-sm leading-none transition-transform duration-200 group-hover:translate-x-0.5">&rsaquo;</span>
-          </Link>
+        {/* Main Content — Jarak Antar Section Presisi 50px */}
+        <main className="flex-1 w-full px-5 sm:px-9 pt-8 sm:pt-10 pb-14 sm:pb-16 flex flex-col gap-[50px]">
+          {/* ==============================================================
+              SECTION 1: HERO
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Strategi Faceless Creator</SectionEyebrow>
 
-          {/* Main Headline (Harmonized 3-Line Cascade across Mobile & Desktop) */}
-          <h1 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center max-w-[460px] mx-auto">
-            <span className="block">Cara Dapatin Cuan</span>
-            <span className="block">dari Produk Digital Lewat</span>
-            <span className="block">Konten Faceless</span>
-          </h1>
-
-          {/* Hero Visual Mockup (Ebook & Smartphone & Points - Borderless) */}
-          <div className="mt-[20px] w-full flex justify-center">
-            <div className="w-full overflow-hidden rounded-2xl">
-              <Image
-                src="/cuan-faceless/hero-mockup-ebook-v3.png"
-                alt="Ruang Ngonten Faceless - Sudah Dibaca Oleh 800+ Creator Lebih"
-                width={1024}
-                height={576}
-                className="w-full h-auto object-contain block select-none"
-                priority
-              />
-            </div>
-          </div>
-
-          {/* Narrative Story Section (Menyatu Bersih di Canvas) */}
-          <div className="w-full mt-[20px] mb-0 flex flex-col items-center">
-            
-            {/* Story Heading & Text Container (Tersusun Rapi di Tengah) */}
-            <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto text-center">
-              {/* Story Heading (Posisi di Tengah, 2 Baris Terkunci, Ukuran Font Sama dengan Headline Utama) */}
-              <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] mb-4">
-                <span className="block">Ceritanya gini,</span>
-                <span className="block">teman-teman</span>
-              </h2>
-
-              {/* Story Paragraphs */}
-              <div className="space-y-2 text-[14px] sm:text-[15px] text-gray-700 dark:text-gray-300 leading-[1.55] text-left">
-                <p>Di tahun 2025, kantor saya mulai banyak melakukan PHK. Jujur, saya pun khawatir suatu saat akan mengalami hal yang sama.</p>
-                <p>Akhirnya, saya mulai mencari cara menghasilkan uang hanya lewat HP dan dari rumah.</p>
-                <p>Saya pun iseng mencoba membuat produk digital dan memasarkannya lewat konten faceless.</p>
-                <p className="font-bold text-gray-950 dark:text-white pt-0.5">Eh, ternyata peluangnya besar banget!</p>
-              </div>
-
-              {/* Achievement Highlights (3 Kotak Poin Pencapaian) */}
-              <div className="mt-4 text-left">
-                <div className="space-y-2">
-                  <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                    <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    </div>
-                    <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                      Akun Instagram dari <strong className="text-gray-950 dark:text-white font-bold">NOL</strong>, sekarang sudah <strong className="text-gray-950 dark:text-white font-bold">162 ribu followers</strong>.
-                    </span>
-                  </div>
-
-                  <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                    <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    </div>
-                    <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                      View yang awalnya sepi, sekarang sering <strong className="text-gray-950 dark:text-white font-bold">VIRAL</strong>.
-                    </span>
-                  </div>
-
-                  <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                    <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    </div>
-                    <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                      Bisa menghasilkan cuan setiap hari, dengan total <strong className="text-emerald-700 dark:text-emerald-400 font-bold">penghasilan bulanan mencapai 2 digit</strong>.
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Visual Social Proof (Full Width Selebar Canvas Seperti Hero & Tools Ajaib) */}
-            <div className="mt-[20px] w-full flex justify-center">
-              <div className="w-full overflow-hidden rounded-2xl dark:ring-1 dark:ring-white/15">
-                <Image
-                  src="/cuan-faceless/bukti-instagram-viral.jpg"
-                  alt="Bukti akun Instagram ruangcreativemuslim dan papamenyapa ratusan ribu followers serta konten viral"
-                  width={1024}
-                  height={576}
-                  className="w-full h-auto object-contain block select-none"
-                  priority
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Tutorial Creation & Social Response Section (Jarak Simetris Presisi 20px dari Bawah Gambar) */}
-          <div className="w-full mt-[20px] mb-0 flex flex-col items-center">
-            
-            {/* Section Heading & Text Container (Tersusun Rapi di Tengah) */}
-            <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto text-center">
-              <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] mb-4">
-                <span className="block">Dan dari konten yang</span>
-                <span className="block">saya bagikan tersebut</span>
-              </h2>
-
-              <div className="space-y-2 text-[14px] sm:text-[15px] text-gray-700 dark:text-gray-300 leading-[1.55] text-left">
-                <p>
-                  Saya juga membuat tutorial cara mendapatkan cuan dari produk digital lewat konten faceless versi saya sendiri.
-                </p>
-                <p>
-                  Alhamdulillah, qadarullah, ternyata banyak yang memberikan respons positif dan mulai merasakan hasilnya juga.
-                </p>
-              </div>
-            </div>
-
-            {/* Visual Testimonial Proof (Full Width Selebar Canvas Seperti Hero & Tools Ajaib) */}
-            <div className="mt-[20px] w-full flex justify-center">
-              <div className="w-full overflow-hidden rounded-2xl dark:ring-1 dark:ring-white/15">
-                <Image
-                  src="/cuan-faceless/bukti-testimoni-member.jpg"
-                  alt="Bukti testimoni dan hasil penjualan member tutorial cuan produk digital faceless"
-                  width={1024}
-                  height={576}
-                  className="w-full h-auto object-contain block select-none"
-                  priority
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Personal Results Showcase Section */}
-          <div className="w-full mt-[20px] mb-0 flex flex-col items-center">
-            
-            {/* Section Heading & Text Container (Tersusun Rapi di Tengah) */}
-            <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto text-center">
-              <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] mb-4">
-                Nah, Kalo Ini...
-              </h2>
-
-              <div className="text-[14px] sm:text-[15px] text-gray-700 dark:text-gray-300 leading-[1.55] text-left">
-                <p>
-                  Beberapa hasil yang berhasil saya kumpulkan dari bisnis produk digital lewat konten faceless, tanpa perlu menampilkan wajah, hanya dalam beberapa bulan.
-                </p>
-              </div>
-            </div>
-
-            {/* Visual Income Proof (Full Width Selebar Canvas Seperti Hero & Tools Ajaib) */}
-            <div className="mt-[20px] w-full flex justify-center">
-              <div className="w-full overflow-hidden rounded-2xl dark:ring-1 dark:ring-white/15">
-                <Image
-                  src="/cuan-faceless/bukti-pencapaian-faceless.jpg"
-                  alt="Bukti pencapaian omzet penjualan produk digital konten faceless di Lynk.id"
-                  width={1024}
-                  height={576}
-                  className="w-full h-auto object-contain block select-none"
-                  priority
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Deliverables / Curriculum Section (Yang Kamu Dapetin) */}
-          <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-[20px] mb-4">
-            
-            {/* Section Heading */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center mb-4">
-              Yang Kamu Dapetin
-            </h2>
-
-            {/* 8 Benefit Checklist Cards */}
-            <div className="space-y-2 text-left">
-              {/* Point 1 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Dibimbing mulai dari nol memahami <strong className="text-gray-950 dark:text-white font-bold">bisnis produk digital</strong>.
+            <h1 className="cf-font-display cf-heading-shadow mt-5 text-[31px] sm:text-[44px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.2] sm:leading-[1.15]">
+              <span className="sm:block">Mau hasilin jutaan hingga</span>{" "}
+              <span className="sm:block sm:mt-0.5">2 digit dari sosmed?</span>
+              <span className="block mt-1.5 sm:mt-1 sm:whitespace-nowrap">
+                Nggak harus{" "}
+                <span className="inline-block bg-[#768D32] text-[#FFFFFF] px-2 sm:px-2.5 py-0.5 rounded-[8px] -rotate-[1deg] leading-[1.06] align-baseline">
+                  nunjukin wajah,
                 </span>
-              </div>
-
-              {/* Point 2 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Dibimbing membangun <strong className="text-gray-950 dark:text-white font-bold">akun Instagram</strong> dengan lebih terarah.
+              </span>
+              <span className="block mt-1.5 sm:whitespace-nowrap">
+                nggak harus{" "}
+                <span className="inline-block bg-[#768D32] text-[#FFFFFF] px-2 sm:px-2.5 py-0.5 rounded-[8px] -rotate-[1deg] leading-[1.06] align-baseline">
+                  resign.
                 </span>
-              </div>
+              </span>
+            </h1>
 
-              {/* Point 3 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Dibimbing menemukan dan membuat <strong className="text-gray-950 dark:text-white font-bold">konten yang menarik</strong>.
-                </span>
-              </div>
-
-              {/* Point 4 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Dibimbing memahami cara <strong className="text-gray-950 dark:text-white font-bold">mendistribusikan produk digital</strong>.
-                </span>
-              </div>
-
-              {/* Point 5 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Dibimbing menemukan cara monetisasi <strong className="text-gray-950 dark:text-white font-bold">tanpa harus punya produk sendiri</strong>.
-                </span>
-              </div>
-
-              {/* Point 6 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Akses <strong className="text-emerald-700 dark:text-emerald-400 font-bold">8 juta+ produk digital</strong> yang siap dijual kembali.
-                </span>
-              </div>
-
-              {/* Point 7 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-gray-950 dark:text-white font-bold">Ebook lengkap</strong> dengan video tutorial.
-                </span>
-              </div>
-
-              {/* Point 8 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-emerald-700 dark:text-emerald-400 font-bold">Bonus ebook</strong> untuk personal use.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Advantages Section (Keunggulan Tutorial Ini) */}
-          <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-[20px] mb-4">
-            
-            {/* Section Heading */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center mb-4">
-              Keunggulan Tutorial Ini
-            </h2>
-
-            {/* 7 Advantage Checklist Cards */}
-            <div className="space-y-2 text-left">
-              {/* Point 1 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Praktek <strong className="text-gray-950 dark:text-white font-bold">100% bisa pake hp doang</strong>.
-                </span>
-              </div>
-
-              {/* Point 2 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-gray-950 dark:text-white font-bold">Roadmap harian 30 hari</strong>.
-                </span>
-              </div>
-
-              {/* Point 3 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-gray-950 dark:text-white font-bold">Template Hook Konten</strong> (Ebook).
-                </span>
-              </div>
-
-              {/* Point 4 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Akses materi <strong className="text-gray-950 dark:text-white font-bold">lifetime</strong>, bisa diakses dimana saja.
-                </span>
-              </div>
-
-              {/* Point 5 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-emerald-700 dark:text-emerald-400 font-bold">Free update</strong> materi seumur hidup tidak perlu bayar lagi.
-                </span>
-              </div>
-
-              {/* Point 6 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  <strong className="text-gray-950 dark:text-white font-bold">Konsultasi 1 on 1</strong> langsung via WhatsApp personal.
-                </span>
-              </div>
-
-              {/* Point 7 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Disiapin <strong className="text-emerald-700 dark:text-emerald-400 font-bold">Tools Ngonten dan Tools Riset</strong>.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* FAQ Section (Yang Sering Ditanyain) */}
-          <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-[20px] mb-0">
-            
-            {/* Section Heading */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center mb-4">
-              Yang Sering Ditanyain
-            </h2>
-
-            {/* 5 Clean Q&A Cards */}
-            <div className="space-y-2.5 text-left">
-              {/* Q1 */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] text-gray-950 dark:text-white leading-snug">
-                  Gaptek bisa ikut?
-                </h3>
-                <p className="text-[13px] sm:text-[13.5px] text-gray-700 dark:text-gray-300 leading-relaxed mt-1">
-                  Bisa banget, karena saya juga awalnya super gaptek.
-                </p>
-              </div>
-
-              {/* Q2 */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] text-gray-950 dark:text-white leading-snug">
-                  Apakah hanya 1x bayar?
-                </h3>
-                <p className="text-[13px] sm:text-[13.5px] text-gray-700 dark:text-gray-300 leading-relaxed mt-1">
-                  Benar, hanya sekali bayar saja.
-                </p>
-              </div>
-
-              {/* Q3 */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] text-gray-950 dark:text-white leading-snug">
-                  Apakah bisa kalo pake HP doang?
-                </h3>
-                <p className="text-[13px] sm:text-[13.5px] text-gray-700 dark:text-gray-300 leading-relaxed mt-1">
-                  Insyaallah bisa banget.
-                </p>
-              </div>
-
-              {/* Q4 */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] text-gray-950 dark:text-white leading-snug">
-                  Apakah bisa kalo follower IG-nya masih sedikit banget?
-                </h3>
-                <p className="text-[13px] sm:text-[13.5px] text-gray-700 dark:text-gray-300 leading-relaxed mt-1">
-                  Bisa banget dong, btw saya juga start dari <strong className="text-gray-950 dark:text-white font-bold">NOL follower</strong>.
-                </p>
-              </div>
-
-              {/* Q5 */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] text-gray-950 dark:text-white leading-snug">
-                  Apakah ada jaminan berhasil..?
-                </h3>
-                <p className="text-[13px] sm:text-[13.5px] text-gray-700 dark:text-gray-300 leading-relaxed mt-1">
-                  Tidak ada jaminan 100% berhasil, tapi kelas private 1 ON 1 ini materinya terbukti. Kita sebagai hamba hanya bisa berusaha dan berdo&apos;a, sisanya tetap di tangan Allah SWT.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 2 Magic Tools Section (Dilengkapi 2 Tools Ajaib Sekaligus) - Full Width like Hero */}
-          <div className="w-full mt-[20px] mb-0 flex flex-col items-center text-center">
-            
-            {/* Section Heading */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center max-w-[460px] mx-auto">
-              <span className="block">Dilengkapi 2 Tools</span>
-              <span className="block">Ajaib Sekaligus</span>
-            </h2>
-
-            {/* Visual Mockup Image (Ruang Riset & Ruang Ngonten - Full Width & Borderless like Hero) */}
-            <div className="mt-[20px] w-full flex justify-center">
-              <div className="w-full overflow-hidden rounded-2xl">
-                <Image
-                  src="/cuan-faceless/tools-ajaib-mockup.jpg"
-                  alt="Dilengkapi 2 Tools Ajaib Sekaligus - Ruang Riset dan Ruang Ngonten"
-                  width={1024}
-                  height={576}
-                  className="w-full h-auto object-contain block select-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Urgency / Reasons Section (Kenapa kamu harus segera dapet tutorial ini ?) */}
-          <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-[20px] mb-4">
-            
-            {/* Section Heading */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center max-w-[460px] mx-auto mb-4">
-              Kenapa kamu harus segera dapet tutorial ini ?
-            </h2>
-
-            {/* 4 Reason Checklist Cards */}
-            <div className="space-y-2 text-left">
-              {/* Point 1 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Biar bisa <strong className="text-gray-950 dark:text-white font-bold">ngonten faceless</strong>
-                </span>
-              </div>
-
-              {/* Point 2 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Biar bisa punya <strong className="text-gray-950 dark:text-white font-bold">sistem digital</strong>
-                </span>
-              </div>
-
-              {/* Point 3 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Biar bisa punya <strong className="text-emerald-700 dark:text-emerald-400 font-bold">INCOME tiap hari</strong>
-                </span>
-              </div>
-
-              {/* Point 4 */}
-              <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs">
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                  Biar punya akun sosmed <strong className="text-gray-950 dark:text-white font-bold">produktif</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Pricing & Offer Section (Promo Spesial Hari Ini & Besok!) */}
-          <div className="w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-[24px] mb-6 flex flex-col items-center">
-            
-            {/* Section Heading (Locked 2 Lines) */}
-            <h2 className="text-[25px] sm:text-[30px] md:text-[34px] font-extrabold text-gray-950 dark:text-white tracking-tight leading-[1.22] text-center mb-2.5">
-              <span className="block">Promo Spesial</span>
-              <span className="block">Hari Ini &amp; Besok!</span>
-            </h2>
-
-            {/* Subheadline */}
-            <p className="text-[13px] sm:text-[14px] text-gray-700 dark:text-gray-300 leading-relaxed text-center mb-1">
-              Daftar sekarang dan dapatkan BONUS serta diskon spesial. Kamu bisa mendapatkan Paket Ebook Pro mulai dari:
+            <p className="mt-5 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55] max-w-[560px]">
+              Cukup luangkan <strong className="font-bold">1-2 jam sehari,</strong>{" "}
+              mulai bangun <strong className="font-bold">akun faceless</strong> dari
+              nol hingga jadi sumber cuan{" "}
+              <strong className="font-bold">
+                jutaan sampai 2 digit jangka panjang.
+              </strong>
             </p>
 
-            {/* Animated Clawd Mascot Callout mengajak klik/daftar */}
-            <ClawdPromoCallout />
-
-            {/* 3 Pricing Packages */}
-            <div className="w-full space-y-3.5">
-              
-              {/* Package 1: Basic */}
-              <div className="w-full p-4 rounded-2xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Paket Belajar</span>
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-950 dark:text-white leading-tight">
-                    Paket Ebook Pro (Basic)
-                  </h3>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 line-through">
-                      Rp2.419.000
-                    </span>
-                    <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      Rp99.000
-                    </span>
-                  </div>
-                </div>
-                <Link
-                  href="/?pricing=true&cat=ebook"
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm text-center bg-orange-500 hover:bg-orange-600 text-white shadow-xs transition-all active:scale-[0.98] shrink-0"
-                >
-                  Detail Paket
-                </Link>
-              </div>
-
-              {/* Package 2: PLR (Paling Populer) */}
-              <div className="relative w-full p-4 rounded-2xl bg-orange-50/50 dark:bg-orange-950/20 border-2 border-orange-500/80 dark:border-orange-500/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div className="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full bg-orange-500 text-white font-extrabold text-[10px] tracking-wider uppercase shadow-xs">
-                  Paling Populer
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">Hak Jual Ulang</span>
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-950 dark:text-white leading-tight">
-                    Paket Ebook Pro (PLR)
-                  </h3>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 line-through">
-                      Rp2.999.000
-                    </span>
-                    <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      Rp149.000
-                    </span>
-                  </div>
-                </div>
-                <Link
-                  href="/?pricing=true&cat=ebook"
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm text-center bg-orange-500 hover:bg-orange-600 text-white shadow-xs transition-all active:scale-[0.98] shrink-0"
-                >
-                  Detail Paket
-                </Link>
-              </div>
-
-              {/* Package 3: Plus */}
-              <div className="relative w-full p-4 rounded-2xl bg-gray-50/80 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div className="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-[10px] tracking-wider uppercase shadow-xs">
-                  Paling Lengkap
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Akses Komplit</span>
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-950 dark:text-white leading-tight">
-                    Paket Ebook Pro (Plus)
-                  </h3>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 line-through">
-                      Rp3.100.000
-                    </span>
-                    <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      Rp199.000
-                    </span>
-                  </div>
-                </div>
-                <Link
-                  href="/?pricing=true&cat=ebook"
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm text-center bg-orange-500 hover:bg-orange-600 text-white shadow-xs transition-all active:scale-[0.98] shrink-0"
-                >
-                  Detail Paket
-                </Link>
-              </div>
-
+            <div className="mt-6">
+              <a
+                href="#promo"
+                className="cf-cta-btn cf-font-display inline-flex items-center justify-center px-6 sm:px-7 py-2.5 sm:py-3 rounded-[16px] font-extrabold text-[17px] sm:text-[20px] tracking-[-0.02em]"
+              >
+                Daftar Sekarang
+              </a>
             </div>
 
-          </div>
+            {/* Dashed Trust Bar */}
+            <div className="cf-dashed-box w-full mt-7 px-4 sm:px-6 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
+                <OliveCheckCircle />
+                <span>Sekali bayar</span>
+              </div>
+              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
+                <OliveCheckCircle />
+                <span>Akses selamanya</span>
+              </div>
+              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
+                <OliveCheckCircle />
+                <span>Free update &amp; bimbingan</span>
+              </div>
+            </div>
+          </section>
 
+          {/* ==============================================================
+              SECTION 2: AWAL PERJUANGAN (BERAWAL DARI TAKUT KENA PHK.)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Awal Perjuangan</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Berawal dari takut kena PHK.
+            </h2>
+
+            <div className="mt-5 space-y-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              <p>
+                Di tahun 2025, kantor saya mulai banyak melakukan{" "}
+                <strong className="font-bold">PHK.</strong> Jujur, saat itu saya
+                khawatir suatu hari giliran saya yang mengalaminya.
+              </p>
+              <p>
+                Akhirnya, saya mulai serius mencari cara{" "}
+                <strong className="font-bold">
+                  menghasilkan uang tambahan hanya lewat HP dari rumah,
+                </strong>{" "}
+                tanpa harus ninggalin pekerjaan utama.
+              </p>
+              <p>
+                Dari situ saya mulai membangun{" "}
+                <strong className="font-bold">produk digital</strong> dan
+                memasarkannya lewat{" "}
+                <strong className="font-bold">konten faceless</strong> dari nol.
+              </p>
+            </div>
+
+            {/* Neo-Brutalist Achievement Card */}
+            <div className="cf-card w-full mt-7 p-5 sm:p-7">
+              <h3 className="cf-font-display text-[21px] sm:text-[26px] font-extrabold text-[#272D39] tracking-[-0.025em] leading-[1.18] mb-4">
+                Alhamdulillah, ternyata peluangnya besar banget!
+              </h3>
+
+              <ol className="space-y-3 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveNumberCircle number={1} />
+                  <span className="pt-0.5">
+                    Berhasil bangun{" "}
+                    <strong className="font-bold">
+                      2 akun Instagram dari NOL
+                    </strong>{" "}
+                    hingga tembus{" "}
+                    <strong className="font-bold">
+                      164RB &amp; 211RB followers (total 375RB+).
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveNumberCircle number={2} />
+                  <span className="pt-0.5">
+                    Konten yang awalnya sepi penonton, kini rutin masuk{" "}
+                    <strong className="font-bold">FYP &amp; VIRAL</strong>{" "}
+                    hingga ratusan ribu views.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveNumberCircle number={3} />
+                  <span className="pt-0.5">
+                    Punya penghasilan harian dari produk digital dengan total{" "}
+                    <strong className="font-bold">
+                      omzet bulanan tembus 2 digit.
+                    </strong>
+                  </span>
+                </li>
+              </ol>
+            </div>
+
+            {/* IG 3-Phones Proof (Full-Width) + Callout Strip & Arrow Pointing to Insights */}
+            <div className="w-full mt-8 flex flex-col">
+              <div className="w-full">
+                <Image
+                  src="/cuan-faceless/v2-awal-cerita.webp"
+                  alt="Bukti akun Instagram ruangcreativemuslim 164RB pengikut, papamenyapa 211RB pengikut, dan insight postingan tembus 283.908 tayangan"
+                  width={1280}
+                  height={1051}
+                  className="w-full h-auto object-contain block select-none"
+                  priority
+                />
+              </div>
+
+              <div className="w-full mt-5 flex items-center justify-between gap-2 sm:gap-5">
+                {/* Left Callout Copy (Ukuran & warna font disamakan dengan paragraf cerita) */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] font-normal">
+                    1x post bisa tembus{" "}
+                    <strong className="font-bold whitespace-nowrap">
+                      280K+ views
+                    </strong>
+                  </p>
+                  <p className="mt-1 text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] font-normal">
+                    Seru banget lihat progres konten-kontennya!
+                  </p>
+                </div>
+
+                {/* Hand-drawn Tapered Brush Curved Arrow pointing up-right toward the 3rd Insights phone */}
+                <div className="shrink-0 -mt-5 sm:-mt-10 -mx-0.5 sm:mx-0 w-[54px] sm:w-[112px]">
+                  <svg
+                    viewBox="0 0 132 104"
+                    fill="none"
+                    className="w-full h-auto text-[#272D39]"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M7 93C38 92 78 73 102 22C104 18 110 21 108 26C86 78 44 98 8 96C5 95.8 5 93 7 93Z"
+                      fill="currentColor"
+                    />
+                    <path
+                      d="M78 32C90 25 101 17 109 8C111 6 115 7 115 10C115 22 117 35 122 46C123.5 49.5 119 52 116.5 49C111.5 42 109 32 108 22C100 29 91 35 82 39C78 40.5 75 34.5 78 32Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </div>
+
+                {/* Right Tilted Lime Badge */}
+                <div className="shrink-0">
+                  <div className="cf-badge-tilted cf-font-display inline-flex items-center justify-center px-3 sm:px-6 py-1.5 sm:py-2.5 rounded-[12px] sm:rounded-[14px] font-extrabold text-[13px] sm:text-[19px] tracking-[-0.02em] whitespace-nowrap select-none">
+                    FYP &amp; Viral
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Dashed Callout Box */}
+            <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Enaknya bisnis ini: produknya cukup dibuat{" "}
+                <strong className="font-bold">sekali,</strong> tapi bisa
+                menghasilkan{" "}
+                <strong className="font-bold">berkali-kali.</strong>
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 3: BERBAGI MANFAAT (BUKAN CUMA BERHASIL DI SAYA.)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Berbagi Manfaat</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              <span className="block">Bukan cuma</span>
+              <span className="block">berhasil di saya.</span>
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Banyak teman-teman yang langsung mempraktekkan pola ngonten
+              ilustrasi faceless ini. Dan{" "}
+              <strong className="font-bold">
+                GONG-nya, qadarullah mereka juga ikut pecah telor &amp; viral!
+              </strong>
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-manfaat-final.webp"
+                alt="Testimoni member yang pecah telor dan 1x post viewnya tembus ratusan ribu"
+                width={1280}
+                height={659}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Ini jadi bukti bahwa{" "}
+                <strong className="font-bold">
+                  polanya bukan cuma jalan di akun saya, tapi juga bisa diikuti
+                  oleh pemula yang mau praktek.
+                </strong>{" "}
+                Alhamdulillah.
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 4: CUAN PRODUK DIGITAL (TEMBUS 156 JUTA TANPA TAMPIL WAJAH.)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Cuan Produk Digital</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              <span className="block">Tembus 156 juta</span>
+              <span className="block">tanpa tampil wajah.</span>
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Ini bukti nyata hasil penjualan yang berhasil{" "}
+              <strong className="font-bold">
+                saya kumpulkan hanya dalam beberapa bulan
+              </strong>{" "}
+              dari bisnis produk digital lewat ngonten faceless, tanpa perlu
+              muncul di depan kamera.
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-cuan-final.webp"
+                alt="Grafik omzet penjualan produk digital dan Lifetime Sales 156.718.800 IDR"
+                width={1280}
+                height={783}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Alhamdulillah, lewat produk digital akhirnya{" "}
+                <strong className="font-bold">100 juta pertama saya</strong>{" "}
+                berhasil terwujud!
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 5: APAKAH INI YANG KAMU RASAKAN? (PAIN POINTS)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Apakah ini yang kamu rasakan?</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Pernah ngerasain posisi ini?
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Saya tahu persis{" "}
+              <strong className="font-bold">
+                masalah yang sedang kamu hadapi saat ini:
+              </strong>
+            </p>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Pengen cuan dari sosmed, tapi{" "}
+                    <strong className="font-bold">
+                      nggak nyaman tampil di depan kamera.
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Sudah tonton banyak tutorial gratis, tapi{" "}
+                    <strong className="font-bold">
+                      tetap bingung langkah mulainya dari mana.
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Mau mulai ngonten, tapi{" "}
+                    <strong className="font-bold">
+                      sibuk kerja dan nggak punya banyak waktu luang.
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Takut sudah capek bikin konten setiap hari,{" "}
+                    <strong className="font-bold">
+                      tapi views sepi &amp; nggak ada hasilnya.
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Takut <strong className="font-bold">dicengin orang</strong>{" "}
+                    saat baru mulai mencoba hal baru.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Takut{" "}
+                    <strong className="font-bold">
+                      salah pilih produk digital,
+                    </strong>{" "}
+                    sudah dibuat susah payah tapi nggak ada yang beli.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Sudah promosi ke sana-sini, tapi{" "}
+                    <strong className="font-bold">
+                      penjualan masih zonk juga.
+                    </strong>
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 6: SOLUSI — MEMPERKENALKAN RUANG NGONTEN FACELESS!
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Solusi</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Memperkenalkan ruang ngonten faceless!
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Nggak perlu lagi buang waktu berbulan-bulan{" "}
+              <em>trial &amp; error</em> sendirian.{" "}
+              <strong className="font-bold">RUANG NGONTEN</strong> adalah sistem
+              kerja A-Z untuk membangun{" "}
+              <strong className="font-bold">
+                akun faceless yang siap menghasilkan cuan.
+              </strong>{" "}
+              Tinggal ikuti polanya!
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-solusi-final.webp"
+                alt="Ruang Ngonten Faceless & 30 Day Creator Challenge — 1000+ Pembaca"
+                width={1280}
+                height={548}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Sudah dipercaya &amp; dipraktekkan{" "}
+                <strong className="font-bold">1.000+ kreator</strong> dengan
+                banyak <strong className="font-bold">hasil positif.</strong>
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 7: TENTANG PANDUAN (APA ITU RUANG NGONTEN FACELESS?)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Tentang Panduan</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Apa itu ruang ngonten faceless?
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Ruang Ngonten Faceless adalah{" "}
+              <strong className="font-bold">panduan praktis step-by-step</strong>{" "}
+              untuk membantu kamu:
+            </p>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Bangun akun sosmed{" "}
+                    <strong className="font-bold">dari nol follower</strong>{" "}
+                    sampai tertarget
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Ngonten konsisten{" "}
+                    <strong className="font-bold">
+                      tanpa harus nunjukin wajah
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Jualan online{" "}
+                    <strong className="font-bold">
+                      tanpa ribet stok atau kirim barang fisik
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Eksekusi harian jelas{" "}
+                    <strong className="font-bold">
+                      tanpa bingung harus mulai dari mana
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Punya peluang nyata{" "}
+                    <strong className="font-bold">
+                      menghasilkan cuan dari konten &amp; produk digital
+                    </strong>
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Intinya, semua dijelasin{" "}
+                <strong className="font-bold">step-by-step, praktikal,</strong>{" "}
+                dan{" "}
+                <strong className="font-bold">
+                  bisa langsung dipraktekkan hari ini juga.
+                </strong>
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 8: ISI RUANG NGONTEN (7 FASE)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Isi ruang ngonten</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              7 fase ruang ngonten.
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Peta jalan lengkap{" "}
+              <strong className="font-bold">
+                mulai ngonten hingga monetisasi dari nol:
+              </strong>
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-isi-ruang-ngonten.webp"
+                alt="7 Fase Isi Ruang Ngonten Faceless: Mindset Kreator Muslim, Nentuin Arah Langkah, Bangun Akun Unikmu, Riset Bahan Konten, Ayok Gass Ngonten, Produk Digital dan Monetisasi, Analisa dan Evaluasi"
+                width={1280}
+                height={1169}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Dibahas tuntas mulai dari{" "}
+                <strong className="font-bold">
+                  mindset, menentukan arah niche, membangun akun,
+                </strong>{" "}
+                riset bahan konten,{" "}
+                <strong className="font-bold">produksi cepat, monetisasi,</strong>{" "}
+                hingga{" "}
+                <strong className="font-bold">analisa &amp; evaluasi.</strong>
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 9: YANG KAMU DAPETIN.
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Yang didapetin</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Yang kamu dapetin.
+            </h2>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Peta bisnis produk digital
+                    </strong>{" "}
+                    dari nol sampai paham alur uangnya.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Panduan membangun akun Instagram faceless
+                    </strong>{" "}
+                    yang rapi dan menarik audiens yang tepat.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Teknik riset &amp; produksi konten viral
+                    </strong>{" "}
+                    biar nggak pernah kehabisan ide setiap hari.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Strategi distribusi &amp; funnel jualan
+                    </strong>{" "}
+                    agar kontenmu berujung transferan, bukan cuma likes.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Akses{" "}
+                    <strong className="font-bold">
+                      8 juta+ produk digital siap jual (PLR),
+                    </strong>{" "}
+                    langsung jual ulang tanpa perlu bikin dari nol.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Modul ebook lengkap plus video tutorial
+                    </strong>{" "}
+                    yang gampang diikuti sambil praktek.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">11 bonus spesial</strong>{" "}
+                    berisi aset produksi pribadi &amp; produk{" "}
+                    <strong className="font-bold">
+                      siap jual kembali (100% profit milikmu).
+                    </strong>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">Cara monetisasi cepat</strong>{" "}
+                    meskipun kamu belum punya produk sendiri sama sekali.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 10: KEUNGGULAN TUTORIAL INI. (+ MID-PAGE CTA BRIDGE)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Keunggulan</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Keunggulan tutorial ini.
+            </h2>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Praktek{" "}
+                    <strong className="font-bold">
+                      100% cukup pakai HP doang,
+                    </strong>{" "}
+                    nggak wajib punya laptop atau kamera mahal.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Ada{" "}
+                    <strong className="font-bold">
+                      Roadmap Harian 30 Hari,
+                    </strong>{" "}
+                    jadi tiap hari tahu persis harus ngapain biar anti-mager.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Dapat{" "}
+                    <strong className="font-bold">
+                      1.000+ Contekan Hook Anti-Skip
+                    </strong>{" "}
+                    supaya videomu betah ditonton sampai habis.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Bimbingan private 1-on-1 langsung via WhatsApp,
+                    </strong>{" "}
+                    jadi kalau mentok di tengah jalan tinggal tanya!
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Ramah untuk{" "}
+                    <strong className="font-bold">pemula &amp; gaptek</strong>{" "}
+                    (semua dijelaskan pelan dari dasar).
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Kombinasi{" "}
+                    <strong className="font-bold">
+                      modul tertulis &amp; video praktek
+                    </strong>{" "}
+                    sehingga mudah langsung ditiru.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    Akses materi{" "}
+                    <strong className="font-bold">selamanya (lifetime),</strong>{" "}
+                    fleksibel dipelajari kapan saja sepulang kerja.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Gratis update materi seumur hidup
+                    </strong>{" "}
+                    kalau ada strategi atau fitur AI terbaru.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Mid-Page Conversion Bridge CTA */}
+            <div className="w-full mt-8 flex flex-col items-center text-center">
+              <a
+                href="#promo"
+                className="cf-cta-btn cf-font-display inline-flex items-center justify-center px-6 sm:px-8 py-2.5 sm:py-3 rounded-[16px] font-extrabold text-[16.5px] sm:text-[19px] tracking-[-0.02em]"
+              >
+                Cek 11 Bonus &amp; Harga Promo ↓
+              </a>
+              <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5 text-left">
+                <OliveCheckCircle />
+                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                  Sekali bayar,{" "}
+                  <strong className="font-bold">
+                    akses langsung terbuka otomatis
+                  </strong>{" "}
+                  &amp; berlaku{" "}
+                  <strong className="font-bold">seumur hidup.</strong>
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 11: 7 BONUS SPESIAL (BISA DIJUAL) — VALUE STACKING #1
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Bonus spesial (bisa dijual)</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              7 Bonus spesial (bisa dijual)
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Semua produk di bawah ini sudah termasuk{" "}
+              <strong className="font-bold">Hak Jual Ulang (PLR),</strong>{" "}
+              jadi bebas kamu jual lagi dengan keuntungan{" "}
+              <strong className="font-bold">100% milikmu.</strong>
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-7bonus-final.webp"
+                alt="7 Bonus Spesial (Bisa dijual): 8 Juta Produk Digital, Template Design Produk, Rekomendasi Aplikasi Editing, Bikin Foto Jadi Kartun, 1000 Contekan Hook, Teknik Cepat Bikin Konten, dan Rahasia Ngonten 10RB Views"
+                width={1280}
+                height={995}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Cukup jual Rp 75rb ke{" "}
+                <strong className="font-bold">2 pembeli saja</strong> (atau Rp
+                50rb ke 3 orang),{" "}
+                <strong className="font-bold">
+                  modal {priceLabelShort} hari ini langsung balik 100%,
+                </strong>{" "}
+                sisanya murni keuntungan bersih selamanya!
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 12: DILENGKAPI 4 BONUS SPESIAL (PERSONAL USE) — VALUE STACKING #2
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Bonus spesial (personal use)</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Dilengkapi 4 bonus spesial (personal use)
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Toolkit pribadi untuk membantu kamu{" "}
+              <strong className="font-bold">
+                produksi konten faceless 5x lebih cepat
+              </strong>{" "}
+              tanpa buang waktu cari bahan dari nol.
+            </p>
+
+            <div className="w-full mt-7">
+              <Image
+                src="/cuan-faceless/v2-bonus-4-covers.webp"
+                alt="4 Bonus Spesial (Personal Use): Toolkit Ubah Teks Jadi Voice Over, Faceless Style Master, Footage B-Roll Siap Pakai, dan Motion Video Faceless"
+                width={1280}
+                height={522}
+                className="w-full h-auto object-contain block select-none"
+              />
+            </div>
+
+            <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Nggak perlu pusing lagi: mulai dari{" "}
+                <strong className="font-bold">toolkit voice over,</strong>{" "}
+                <strong className="font-bold">video footage siap pakai,</strong>{" "}
+                <strong className="font-bold">faceless style master,</strong>{" "}
+                hingga{" "}
+                <strong className="font-bold">motion video faceless</strong>{" "}
+                sudah siap langsung kamu pakai!
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 13: PROMO SPESIAL KUOTA TERBATAS! (#promo)
+             ============================================================== */}
+          <section
+            id="promo"
+            className="w-full flex flex-col items-center text-center scroll-mt-24"
+          >
+            <SectionEyebrow>Daftar sekarang!</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              <span className="block">Promo spesial</span>
+              <span className="block">kuota terbatas!</span>
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[16.5px] text-[#272D39] leading-[1.55] max-w-[520px] text-balance">
+              Amankan otomatis <strong className="font-bold">11 Bonus Spesial</strong>{" "}
+              + <strong className="font-bold">Harga Promo {valueBreakdown.discountLabel}</strong>.{" "}
+              Cukup investasi <strong className="font-bold">{priceLabelShort} sekali bayar</strong>{" "}
+              untuk akses selamanya sebelum timer habis!
+            </p>
+
+            {/* Live Evergreen 3D Flip Clock Countdown Card */}
+            <div className="w-full mt-6">
+              <PromoCountdownCard />
+            </div>
+
+            {/* Value Breakdown Card — Kalau Semua Bonus Ini Dibeli Terpisah */}
+            <div className="cf-card w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-5 p-5 sm:p-6 flex flex-col text-left">
+              <h3 className="cf-font-display text-[17px] sm:text-[20px] font-extrabold text-[#272D39] tracking-[-0.02em] leading-snug">
+                Kalau semua bonus ini dibeli terpisah:
+              </h3>
+
+              {/* Daftar Bonus dari Ruang Belajar */}
+              <ul className="mt-4 space-y-2 text-[13px] sm:text-[14px]">
+                {valueBreakdown.bonusItems.map((item, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-baseline justify-between gap-3 leading-snug"
+                  >
+                    <span className="text-[#272D39]">{item.title}</span>
+                    <span className="text-[#656565] line-through decoration-[#656565]/80 tabular-nums whitespace-nowrap shrink-0">
+                      Rp {item.value.toLocaleString("id-ID")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Subtotal Bonus + Ebook Utama */}
+              <div className="mt-4 pt-3.5 border-t-[1.5px] border-dashed border-[#272D39]/25 space-y-2 text-[13.5px] sm:text-[14.5px]">
+                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39]">
+                  <span>TOTAL BONUS</span>
+                  <span className="line-through decoration-[#272D39]/70 tabular-nums whitespace-nowrap shrink-0">
+                    Rp {valueBreakdown.totalBonus.toLocaleString("id-ID")}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39]">
+                  <span>{valueBreakdown.mainItem.title}</span>
+                  <span className="line-through decoration-[#272D39]/70 tabular-nums whitespace-nowrap shrink-0">
+                    Rp {valueBreakdown.mainItem.value.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Total Value Highlight Bar */}
+              <div className="mt-4 px-3.5 sm:px-4 py-3.5 rounded-[12px] bg-[#272D39] text-[#FFFFFF] flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex flex-col items-start shrink-0">
+                  <span className="cf-font-display font-extrabold text-[14px] sm:text-[17px] leading-tight">
+                    Total Value
+                  </span>
+                  <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#FF6C6D]/20 text-[#FF6C6D] font-bold text-[10px] sm:text-[11px] uppercase tracking-wider whitespace-nowrap">
+                    Hemat {valueBreakdown.discountLabel}
+                  </span>
+                </div>
+                <span className="cf-font-display font-extrabold text-[18px] sm:text-[26px] text-[#DCE888] tracking-[-0.02em] leading-none tabular-nums whitespace-nowrap">
+                  Rp {valueBreakdown.totalValue.toLocaleString("id-ID")},-
+                </span>
+              </div>
+            </div>
+
+            {/* Dynamic Paket Ebook Pro (PLR) Card */}
+            <div className="cf-card w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-5 p-5 sm:p-6 relative flex flex-col text-left">
+              {/* Top Badges Row */}
+              <div className="flex flex-wrap items-center gap-2">
+                {plrPackage.highlightText &&
+                plrPackage.highlightText.trim() !== "" ? (
+                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] text-[#DCE888] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider">
+                    {plrPackage.highlightText}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] text-[#FFFFFF] text-[12px] font-medium">
+                    Sekarang promo
+                  </span>
+                )}
+                {plrPackage.discountLabel && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[7px] bg-[#FF6C6D]/12 text-[#FF6C6D] font-bold text-[12px] sm:text-[13px] uppercase tracking-wide">
+                    {plrPackage.discountLabel}
+                  </span>
+                )}
+              </div>
+
+              {/* Package Title & Description */}
+              <h3 className="cf-font-display mt-3 text-[21px] sm:text-[25px] font-extrabold text-[#272D39] tracking-[-0.025em] leading-tight">
+                {plrPackage.name}
+              </h3>
+
+              {plrPackage.desc && (
+                <p className="mt-1.5 text-[13.5px] sm:text-[14.5px] text-[#272D39]/80 leading-[1.5]">
+                  {highlightCardPhrases(plrPackage.desc).map((seg, i) =>
+                    seg.bold ? (
+                      <strong key={i} className="font-bold text-[#272D39]">
+                        {seg.text}
+                      </strong>
+                    ) : (
+                      <span key={i}>{seg.text}</span>
+                    )
+                  )}
+                </p>
+              )}
+
+              {/* Price & Period Row */}
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-2.5">
+                <span className="cf-font-display font-extrabold text-[32px] sm:text-[42px] text-emerald-600 tracking-[-0.025em] leading-none">
+                  Rp {plrPackage.price.toLocaleString("id-ID")}
+                </span>
+                {plrPackage.periodLabel && (
+                  <span className="text-[12.5px] sm:text-[14px] font-semibold text-[#656565]">
+                    / {plrPackage.periodLabel}
+                  </span>
+                )}
+              </div>
+
+              {/* Strikethrough Total & Akses Selamanya di bawahnya */}
+              <div className="mt-2 flex flex-col items-start gap-0.5">
+                {valueBreakdown.totalValue > plrPackage.price && (
+                  <span className="text-[13px] sm:text-[14px] font-medium text-[#656565]">
+                    Total{" "}
+                    <span className="line-through decoration-[#656565] decoration-[1.5px]">
+                      Rp {valueBreakdown.totalValue.toLocaleString("id-ID")}
+                    </span>
+                  </span>
+                )}
+                {plrPackage.subBillingText && (
+                  <span className="text-[13px] sm:text-[14px] font-bold text-emerald-600">
+                    {plrPackage.subBillingText}
+                  </span>
+                )}
+              </div>
+
+              {/* Expanded Features List */}
+              {expandedPlrFeatures.length > 0 && (
+                <div className="mt-4 pt-4 border-t-[1.5px] border-dashed border-[#272D39]/25">
+                  <ul className="space-y-2.5 text-[13.5px] sm:text-[14.5px] text-[#272D39] leading-[1.45]">
+                    {expandedPlrFeatures.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <OliveCheckCircle className="mt-0.5" />
+                        <span className="flex-1">
+                          <span>
+                            {highlightCardPhrases(item.label).map((seg, i) =>
+                              seg.bold ? (
+                                <strong key={i} className="font-bold">
+                                  {seg.text}
+                                </strong>
+                              ) : (
+                                <span key={i}>{seg.text}</span>
+                              )
+                            )}
+                          </span>
+                          {item.badgeType === "sellable" && (
+                            <>
+                              {" "}
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-300/90 font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                                {item.badgeText}
+                              </span>
+                            </>
+                          )}
+                          {item.badgeType === "personal" && (
+                            <>
+                              {" "}
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-300/90 font-semibold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                                {item.badgeText}
+                              </span>
+                            </>
+                          )}
+                          {item.badgeType === "lifetime" && (
+                            <>
+                              {" "}
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCE888] text-[#272D39] border border-[#272D39]/35 font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                                {item.badgeText}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Card CTA Button -> Direct Checkout PRO_BOOK_PRO */}
+              <Link
+                prefetch={true}
+                href={CHECKOUT_HREF}
+                className="cf-cta-btn-card cf-font-display w-full mt-5 inline-flex items-center justify-center px-5 py-2.5 sm:py-3 rounded-[14px] font-extrabold text-[15.5px] sm:text-[17px] tracking-[-0.02em] text-center"
+              >
+                Bismillah daftar sekarang!
+              </Link>
+
+              {/* Micro-Trust Guarantee Note */}
+              <p className="mt-4 text-center text-[12px] sm:text-[13px] font-medium text-[#656565] leading-relaxed">
+                Akses langsung terbuka otomatis setelah bayar • QRIS, Transfer
+                Bank &amp; E-Wallet
+              </p>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 14: YANG SERING DITANYAIN. (FAQ — OBJECTION HANDLER SETELAH HARGA)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>FAQ!</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              Yang sering ditanyain.
+            </h2>
+
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+              Biar makin yakin sebelum daftar, ini jawaban atas pertanyaan yang
+              paling sering masuk:
+            </p>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <div className="space-y-5">
+                {/* Q1 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Gaptek &amp; belum pernah ngonten, bisa ikut?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      <strong className="font-bold">Bisa banget.</strong> Saya
+                      pun awalnya mulai dari super gaptek. Semua materi disusun
+                      pelan dari dasar pakai bahasa sehari-hari. Kalau mentok,
+                      tinggal tanya langsung ke saya lewat WhatsApp.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Q2 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Apakah beneran cukup 1x bayar?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      Benar, cukup{" "}
+                      <strong className="font-bold">
+                        sekali bayar di awal.
+                      </strong>{" "}
+                      Seluruh materi, 11 bonus spesial, dan semua update terbaru
+                      di masa depan gratis seumur hidup tanpa biaya bulanan.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Q3 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Apakah prakteknya bisa kalau cuma pakai HP?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      Insyaallah{" "}
+                      <strong className="font-bold">bisa 100%.</strong> Mulai
+                      dari riset konten, bikin aset visual faceless, sampai
+                      jualan produk digital semuanya bisa dikerjakan cukup lewat
+                      HP.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Q4 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Bagaimana kalau follower IG saya masih 0?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      <strong className="font-bold">
+                        Justru materi ini dirancang untuk akun baru!
+                      </strong>{" "}
+                      Kedua akun saya juga berawal dari{" "}
+                      <strong className="font-bold">0 follower,</strong> karena
+                      yang penting pola hook &amp; distribusinya tepat, bukan
+                      nunggu ramai dulu.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Q5 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Habis bayar, akses materinya kapan diterima?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      <strong className="font-bold">
+                        Langsung aktif otomatis detik itu juga!
+                      </strong>{" "}
+                      Begitu pembayaran via QRIS, Virtual Account Bank, atau
+                      E-Wallet berhasil, kamu otomatis masuk ke Ruang Belajar
+                      untuk akses materi, 11 bonus, &amp; link WA bimbingan.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Q6 */}
+                <div className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-1" />
+                  <div className="flex-1 flex flex-col items-start gap-2">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                      Apakah pemula beneran punya peluang berhasil?
+                    </h3>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                      Hasil tiap orang tentu kembali pada konsistensi ikhtiar
+                      dan izin Allah SWT. Tapi di sini{" "}
+                      <strong className="font-bold">
+                        kamu nggak dibiarkan jalan sendirian:
+                      </strong>{" "}
+                      selain contekan pola akun 375RB+ followers &amp; roadmap
+                      30 hari, kamu dapat{" "}
+                      <strong className="font-bold">
+                        Bimbingan Private 1-on-1 WhatsApp
+                      </strong>{" "}
+                      plus{" "}
+                      <strong className="font-bold">
+                        7 produk siap jual (PLR)
+                      </strong>{" "}
+                      agar modalmu bisa cepat kembali.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ==============================================================
+              SECTION 15: MULAI SEKARANG (URGENCY CLOSING + 3 ARROWS + FINAL CTA)
+             ============================================================== */}
+          <section className="w-full flex flex-col items-start text-left">
+            <SectionEyebrow>Mulai sekarang</SectionEyebrow>
+
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+              <span className="block">Kenapa harus ambil</span>
+              <span className="block">hari ini, bukan nanti?</span>
+            </h2>
+
+            <div className="cf-card w-full mt-6 p-5 sm:p-7">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Makin ditunda, makin tertinggal:
+                    </strong>{" "}
+                    orang lain sudah mulai bangun aset kontennya hari ini,
+                    sementara kamu masih di titik yang sama.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Cepat balik modal lewat hak PLR:
+                    </strong>{" "}
+                    dari 7 bonus produk siap jual, laku ke 2 pembeli saja modal{" "}
+                    {priceLabelShort} kamu langsung kembali 100%.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Bisa langsung praktek malam ini:
+                    </strong>{" "}
+                    cukup luangkan 1-2 jam sepulang kerja hanya lewat HP, tanpa
+                    ganggu pekerjaan utama.
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <OliveCheckCircle className="mt-0.5" />
+                  <span>
+                    <strong className="font-bold">
+                      Promo {valueBreakdown.discountLabel} &amp; 11 Bonus lengkap
+                    </strong>{" "}
+                    bisa ditutup atau kembali ke harga normal sewaktu-waktu
+                    tanpa pemberitahuan.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
+              <OliveCheckCircle />
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                Panduan lengkap, produk siap jual, dan bimbingan private sudah
+                menunggumu.{" "}
+                <strong className="font-bold">
+                  Waktu terbaik untuk mulai mengubah kondisi hari ini adalah
+                  sekarang!
+                </strong>
+              </p>
+            </div>
+
+            {/* 3 Hand-Drawn Black Arrows Pointing to Final CTA */}
+            <div className="w-full mt-9 flex flex-col items-center text-center">
+              <div className="flex items-end justify-center gap-6 sm:gap-10 mb-5 select-none">
+                {/* Left Arrow (↘) */}
+                <span className="inline-flex translate-y-1.5" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 72 90"
+                    fill="none"
+                    className="cf-arrow-left w-[44px] sm:w-[54px] h-auto text-[#000000]"
+                  >
+                    <path
+                      d="M11 10L54 74"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M31 71L55 76L59 51"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+
+                {/* Center Arrow (↓) */}
+                <span
+                  className="inline-flex -translate-y-2"
+                  aria-hidden="true"
+                >
+                  <svg
+                    viewBox="0 0 52 96"
+                    fill="none"
+                    className="cf-arrow-center w-[32px] sm:w-[38px] h-auto text-[#000000]"
+                  >
+                    <path
+                      d="M26 7V82"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M10 64L26 84L42 64"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+
+                {/* Right Arrow (↙) */}
+                <span className="inline-flex translate-y-1.5" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 72 90"
+                    fill="none"
+                    className="cf-arrow-right w-[44px] sm:w-[54px] h-auto text-[#000000]"
+                  >
+                    <path
+                      d="M61 10L18 74"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M13 51L17 76L41 71"
+                      stroke="currentColor"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+              </div>
+
+              {/* Final CTA Button */}
+              <Link
+                prefetch={true}
+                href={CHECKOUT_HREF}
+                className="cf-cta-btn cf-font-display inline-flex items-center justify-center w-auto px-6 sm:px-9 py-2.5 sm:py-3.5 rounded-[15px] font-extrabold text-[17px] sm:text-[20px] tracking-[-0.02em] text-center"
+              >
+                Bismillah daftar sekarang!
+              </Link>
+
+              <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5 text-left">
+                <OliveCheckCircle />
+                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                  Pembayaran aman otomatis.{" "}
+                  <strong className="font-bold">
+                    Langsung akses Ruang Belajar &amp; Bimbingan WA
+                  </strong>{" "}
+                  begitu transaksi selesai.
+                </p>
+              </div>
+            </div>
+          </section>
         </main>
 
         {/* Bottom Footer Inside the Canvas */}
-        <footer className="w-full pb-6 pt-3 sm:pt-4 flex flex-col items-center justify-center gap-1 text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-[#0A1128] transition-colors duration-200">
+        <footer className="w-full pb-8 pt-2 flex flex-col items-center justify-center gap-1 text-xs text-[#656565]">
           <div className="flex items-center gap-1.5">
             <span>Product by</span>
             <a
               href="https://www.instagram.com/ruangcreativemuslim/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-bold text-gray-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              className="font-bold text-[#272D39] hover:text-[#768D32] transition-colors"
             >
               ruangcreativemuslim
             </a>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
+          <div className="flex items-center gap-2 text-[11px] text-[#656565]">
             <Link
               href="/kebijakan-privasi"
-              className="hover:underline hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              className="hover:underline hover:text-[#272D39] transition-colors"
             >
               Kebijakan Privasi
             </Link>
             <span>•</span>
             <Link
               href="/syarat-ketentuan"
-              className="hover:underline hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              className="hover:underline hover:text-[#272D39] transition-colors"
             >
               Syarat &amp; Ketentuan
             </Link>
           </div>
         </footer>
-
       </div>
     </div>
   );

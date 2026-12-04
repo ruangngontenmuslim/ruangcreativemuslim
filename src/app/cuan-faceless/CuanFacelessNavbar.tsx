@@ -1,64 +1,18 @@
-"use client";
-
-import Link from "next/link";
-import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
-import { Sun, Moon } from "lucide-react";
-
 export function CuanFacelessNavbar() {
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const { data: session, status } = useSession();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const isDark = mounted ? theme === "dark" : false;
-
   return (
-    <header className="sticky top-0 z-40 w-full px-5 sm:px-8 pt-4 pb-3 flex items-center justify-between bg-white/90 dark:bg-[#0A1128]/90 backdrop-blur-md transition-colors duration-200 select-none">
-      {/* Brand Logo on the Left */}
-      <Link
-        href="/"
-        className="font-bold font-heading text-[15px] sm:text-[16px] tracking-tight text-gray-900 dark:text-white hover:text-orange-500 dark:hover:text-orange-400 transition-colors"
-      >
+    <header className="sticky top-0 z-40 w-full px-4 sm:px-9 pt-3.5 sm:pt-4 pb-3 flex items-center justify-between gap-2 bg-[#F9FAF6]/90 backdrop-blur-md border-b border-[#272D39]/10 select-none">
+      {/* Brand Text (tanpa link keluar agar fokus funnel 100% ke promo & checkout) */}
+      <span className="cf-font-display font-extrabold text-[15px] sm:text-[17px] tracking-tight text-[#272D39] truncate">
         ruangcreativemuslim
-      </Link>
+      </span>
 
-      {/* Right Controls: Light/Dark Toggle + Login Button */}
-      <div className="flex items-center gap-2.5 sm:gap-3.5">
-        <button
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="p-1.5 text-gray-400 hover:text-orange-500 dark:hover:text-orange-400 transition-colors rounded-lg"
-          aria-label="Toggle Light/Dark Theme"
-        >
-          {isDark ? (
-            <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
-          ) : (
-            <Moon className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 hover:text-orange-500" />
-          )}
-        </button>
-
-        {status === "loading" ? (
-          <div className="w-16 h-8 bg-gray-100 dark:bg-white/10 rounded-lg sm:rounded-xl animate-pulse" />
-        ) : session ? (
-          <Link
-            href="/dashboard"
-            className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl font-bold text-xs sm:text-sm transition-all bg-orange-500 text-white hover:bg-orange-600 shadow-xs"
-          >
-            Dashboard
-          </Link>
-        ) : (
-          <Link
-            href="/login"
-            className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl font-bold text-xs sm:text-sm transition-all bg-orange-500 text-white hover:bg-orange-600 shadow-xs"
-          >
-            Login
-          </Link>
-        )}
-      </div>
+      {/* Smooth-scroll CTA -> Section #promo agar visitor lihat value & harga dulu */}
+      <a
+        href="#promo"
+        className="cf-font-display shrink-0 whitespace-nowrap inline-flex items-center justify-center px-3.5 sm:px-4 py-1.5 rounded-[10px] font-bold text-xs sm:text-[13px] bg-[#DCE888] text-[#272D39] border-[1.75px] border-[#272D39] shadow-[0_3px_0_#282E3B] hover:-translate-y-0.5 hover:shadow-[0_4px_0_#282E3B] active:translate-y-0.5 active:shadow-[0_1px_0_#282E3B] transition-all"
+      >
+        Daftar Sekarang
+      </a>
     </header>
   );
 }

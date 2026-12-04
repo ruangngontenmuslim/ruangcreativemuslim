@@ -84,6 +84,9 @@ function revalidateEbookCatalog(slug?: string) {
   try {
     revalidatePath("/pengaturan");
   } catch {}
+  try {
+    revalidatePath("/cuan-faceless");
+  } catch {}
 }
 
 // 1. Models AI
@@ -201,6 +204,7 @@ export async function saveAppSetting(key: string, value: string) {
     try {
       revalidatePath("/checkout");
       revalidatePath("/");
+      revalidatePath("/cuan-faceless");
       revalidatePath("/ruang-belajar");
       revalidatePath("/ruang-belajar/[slug]");
       revalidatePath("/pengaturan");
@@ -296,6 +300,9 @@ export async function deleteAppSetting(key: string) {
       } catch (e) {}
       try {
         revalidatePath("/");
+      } catch (e) {}
+      try {
+        revalidatePath("/cuan-faceless");
       } catch (e) {}
     }
   } catch (e) {
