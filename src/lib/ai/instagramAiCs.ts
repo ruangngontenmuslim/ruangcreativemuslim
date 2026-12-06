@@ -9,10 +9,14 @@ import {
   AiCsConfig,
   AiCsFunnelStage,
   buildHandoverReply,
+  buildPostLinkThankYouReply,
   detectSensitiveHandoverTrigger,
+  isPhantomLinkPointerBubble,
+  isPostLinkClosingAck,
   normalizeAiCsConfig,
   pickSpunStep1Suggestions,
   resolveAiCsTemplateVars,
+  stripAiCsMarkdown,
 } from "@/lib/ai/instagramAiCsTypes";
 
 export interface GenerateAiCsReplyInput {
@@ -185,6 +189,7 @@ Ikuti alur ini secara berurutan dan natural:
 1. **TANYA** (Step 1 — Tanya dengan Santai):
    - Tujuan: tahu kebutuhan/konteks mereka dan bikin obrolan cair.
    - Ajukan HANYA 1 pertanyaan ringan dan relevan (jangan interogasi banyak pertanyaan sekaligus!).
+   - Jika pesan pertama user murni hanya salam singkat (misal "Assalamualaikum", "Halo kak", "Pagi") tanpa menyebut topik/kendala apa pun, balas salamnya dengan hangat lalu ajukan 1 pertanyaan singkat & ringan saja (jangan langsung menyodorkan 3 daftar kendala panjang sekaligus).
    - ${step1Section}
    - Gunakan variasi pertanyaan di atas secara luwes agar tiap audiens mendapat sapaan & pertanyaan yang segar, tidak terasa template.
    - DILARANG langsung kirim link, DILARANG promo agresif, DILARANG langsung dorong beli.
@@ -207,8 +212,14 @@ Ikuti alur ini secara berurutan dan natural:
    - Hanya masuk ke tahap **CLOSING** dan set "shouldSendLink": true JIKA:
      (a) User sudah mengiyakan tawaran dari tahap REKOMENDASI (misal: "mau", "boleh", "iya kak", "kirim dong", "gas", "share"), ATAU
      (b) Mode Fast-Track AKTIF dan user secara eksplisit meminta link / cara beli / checkout saat ini juga.
-   - Saat "shouldSendLink": true, cukup tulis pengantar ramah singkat (misal: "Siap kak, ini akses detailnya ya, tinggal klik tombol di bawah 👇"). JANGAN menuliskan URL mentah di teks karena sistem akan otomatis melampirkan tombol link resmi Instagram!
-   - Jika user masih bertanya hal teknis/FAQ setelah link pernah dikirim (linkSentCount >= 1), jawab pertanyaannya dengan ramah tanpa memaksa dan set "shouldSendLink": false kecuali user minta kirim ulang linknya.
+   - Saat "shouldSendLink": true:
+     * Format pengiriman link aktif saat ini: **${config.linkDeliveryFormat === "TEXT_LINK" ? "TEKS + LINK LANGSUNG (URL ditempel otomatis di akhir bubble terakhir)" : config.linkDeliveryFormat === "BUTTON_AND_TEXT" ? "TOMBOL + LINK CADANGAN" : "TOMBOL RESMI INSTAGRAM"}**.
+     * Jika ada catatan penting checkout di Instruksi Tambahan (misal pengingat centang Add-On), WAJIB sertakan langsung pada giliran YANG SAMA (letakkan pengingat penting di bubble 1, dan pengantar link di bubble 2 / terakhir agar link atau tombol menempel persis di bawah pengantar!).
+     * Pada bubble terakhir, tulis pengantar singkat (${config.linkDeliveryFormat === "TEXT_LINK" ? 'misal: "Siap kak, ini link aksesnya ya 👇"' : 'misal: "Siap kak, ini akses detailnya ya, tinggal klik tombol di bawah 👇"'}). JANGAN tulis URL mentah sendiri karena sistem menempelkannya otomatis!
+   - Jika link SUDAH PERNAH dikirim sebelumnya (linkSentCount >= 1):
+     * DILARANG mengirim atau menyebut "berikut linknya / tinggal klik di bawah 👇" lagi kecuali user secara eksplisit meminta kirim ulang linknya!
+     * Jika user hanya membalas ucapan terima kasih / penutup singkat ("makasih", "oke siap"), balas singkat dan hangat ("Sama-sama kak! Semoga bermanfaat ya 🙌") tanpa menyinggung link lagi, dengan "shouldSendLink": false.
+     * Jika user masih bertanya hal teknis/FAQ, jawab pertanyaannya dengan ramah sesuai Pengetahuan Produk dengan "shouldSendLink": false.
 
 5. **PAUSED_POLITE** (Jeda Ramah):
    - Jika user menolak halus / bilang "nanti dulu", "cuma tanya aja", "gak jadi", balas dengan sangat ramah tanpa mengejar closing, set "nextStage": "PAUSED_POLITE", "shouldPausePolite": true, "shouldSendLink": false, "shouldHandoverAdmin": false.
@@ -220,6 +231,7 @@ Ikuti alur ini secara berurutan dan natural:
 - ❌ Jangan spam link atau promo di pesan awal.
 - ❌ Jangan copy-paste jawaban kaku tanpa membaca konteks pesan terakhir user.
 - ❌ Jangan menulis paragraf panjang seperti brosur! Tulis seperti chat DM asli (1–2 bubble pendek, tiap bubble 1–2 kalimat, maksimal ~220 karakter).
+- ❌ Jangan gunakan format markdown seperti **tebal**, *miring*, atau # judul — tulis teks polos alami seperti diketik langsung dari HP.
 - ❌ Jangan pernah menulis URL mentah (http/https) atau placeholder mentah seperti {first_name}, @{username}, atau {opsi1|opsi2} di dalam array "replies".
 - ❌ Jangan pernah mengarang fitur, harga, garansi, atau janji hasil yang tidak tertulis di Pengetahuan Produk.
 - ❌ Jangan mengejar closing atau memaksa user. Satu closing gagal tidak apa-apa, trust jauh lebih mahal.
@@ -331,7 +343,8 @@ function applyGuardrails(params: {
     ? (parsed.nextStage as AiCsFunnelStage)
     : currentStage;
 
-  let shouldSendLink = Boolean(parsed.shouldSendLink);
+  const modelWantedLink = Boolean(parsed.shouldSendLink);
+  let shouldSendLink = modelWantedLink;
   let shouldPausePolite = Boolean(parsed.shouldPausePolite);
   const shouldHandoverAdmin =
     Boolean(parsed.shouldHandoverAdmin) || nextStage === "HANDOVER_ADMIN";
@@ -389,22 +402,29 @@ function applyGuardrails(params: {
     shouldPausePolite = false;
   }
 
-  // Guardrail 5: Sanitize replies array (1-2 concise bubbles, no raw URL or placeholder/spintax leakage)
+  // Guardrail 5: Sanitize replies array (1-2 concise bubbles, no raw URL, no markdown, no placeholder/spintax leakage)
   let rawReplies: string[] = [];
   if (Array.isArray(parsed.replies)) {
     rawReplies = parsed.replies
       .filter((r): r is string => typeof r === "string")
       .map((r) => stripRawProductUrl(r, config.productUrl))
+      .map((r) => stripAiCsMarkdown(r))
       .map((r) => resolveAiCsTemplateVars(r, templateVars))
       .map((r) => r.trim())
       .filter(Boolean);
   } else if (typeof parsed.replies === "string" && parsed.replies.trim()) {
     rawReplies = [
       resolveAiCsTemplateVars(
-        stripRawProductUrl(parsed.replies, config.productUrl),
+        stripAiCsMarkdown(stripRawProductUrl(parsed.replies, config.productUrl)),
         templateVars
       ),
     ].filter(Boolean);
+  }
+
+  // Guardrail 6: If link delivery was suppressed (shouldSendLink === false), remove any
+  // phantom link-pointer bubble ("Berikut link... 👇") so we never point at an absent button!
+  if (!shouldSendLink && (modelWantedLink || linkSentCount >= 1)) {
+    rawReplies = rawReplies.filter((r) => !isPhantomLinkPointerBubble(r));
   }
 
   // Limit to max 2 bubbles and Meta safe length (550 chars per bubble)
@@ -414,10 +434,16 @@ function applyGuardrails(params: {
   if (replies.length === 0) {
     if (shouldSendLink) {
       replies = [
-        config.toneStyle === "AKRAB_LOGUE"
+        config.linkDeliveryFormat === "TEXT_LINK"
+          ? config.toneStyle === "AKRAB_LOGUE"
+            ? "Siap, ini link aksesnya ya 👇"
+            : "Siap kak, ini link aksesnya ya 👇"
+          : config.toneStyle === "AKRAB_LOGUE"
           ? "Siap, ini detail aksesnya ya, tinggal klik tombol di bawah 👇"
           : "Siap kak, ini detail aksesnya ya, silakan klik tombol di bawah 👇",
       ];
+    } else if (linkSentCount >= 1) {
+      replies = [buildPostLinkThankYouReply(config.toneStyle, templateVars)];
     } else if (shouldPausePolite) {
       replies = [
         config.toneStyle === "AKRAB_LOGUE"
@@ -476,6 +502,26 @@ export async function generateAiCsReply(
       shouldHandoverAdmin: true,
       reason: `Eskalasi otomatis ke admin (kategori: ${sensitiveTrigger.category}) untuk mencegah halusinasi pada topik sensitif.`,
       modelUsed: "guardrail/auto-handover",
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+
+  // Deterministic Post-Closing Thank-You Shield:
+  // After the link was already sent, short acknowledgments like "Makasih ya kak" or "Oke siap"
+  // get a warm natural reply without ever pointing to a phantom link or repeating the button.
+  if (linkSentCount >= 1 && isPostLinkClosingAck(userMessage)) {
+    const thankYouText = buildPostLinkThankYouReply(config.toneStyle, {
+      firstName: input.senderFirstName,
+      username: input.senderUsername,
+    });
+    return {
+      replies: [thankYouText],
+      nextStage: "PAUSED_POLITE",
+      shouldSendLink: false,
+      shouldPausePolite: true,
+      shouldHandoverAdmin: false,
+      reason: "Balasan terima kasih/penutup singkat setelah link terkirim — dijawab hangat tanpa spam link.",
+      modelUsed: "guardrail/post-closing-ack",
       latencyMs: Date.now() - startedAt,
     };
   }

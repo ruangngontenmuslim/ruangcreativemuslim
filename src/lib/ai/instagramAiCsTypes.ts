@@ -11,6 +11,8 @@ export type AiCsDelayRange = "5-10" | "10-20" | "20-35";
 
 export type AiCsToneStyle = "SANTAI_KAK" | "AKRAB_LOGUE" | "SOPAN_SAYA";
 
+export type AiCsLinkDeliveryFormat = "TEXT_LINK" | "BUTTON_AND_TEXT" | "BUTTON_ONLY";
+
 export type AiCsFunnelStage =
   | "TANYA"
   | "VALIDASI"
@@ -39,6 +41,7 @@ export interface AiCsConfig {
   productFaq: string;
   productBoundaries: string;
   productUrl: string;
+  linkDeliveryFormat: AiCsLinkDeliveryFormat;
   buttonLabel: string;
   step1Questions: string;
   step2ValidationExample: string;
@@ -164,6 +167,32 @@ export const AI_CS_STAGE_META: Record<
   },
 };
 
+export const AI_CS_LINK_FORMAT_OPTIONS: Array<{
+  value: AiCsLinkDeliveryFormat;
+  label: string;
+  badge: string;
+  hint: string;
+}> = [
+  {
+    value: "TEXT_LINK",
+    label: "Teks + Link Langsung",
+    badge: "Paling Aman",
+    hint: "100% muncul & bisa diklik di semua HP (termasuk IG Lite & IG versi lama), terasa paling natural.",
+  },
+  {
+    value: "BUTTON_AND_TEXT",
+    label: "Tombol + Link Cadangan",
+    badge: "Hybrid",
+    hint: "Kirim tombol resmi lalu 1 teks pendek cadangan berisi link kalau tombol tidak tampil di HP customer.",
+  },
+  {
+    value: "BUTTON_ONLY",
+    label: "Tombol Saja (Button)",
+    badge: "Klasik",
+    hint: "Hanya kirim tombol resmi Instagram (di sebagian IG Lite / versi lama kadang tidak terlihat).",
+  },
+];
+
 export const DEFAULT_AI_CS_CONFIG: AiCsConfig = {
   model: "openai/gpt-oss-120b",
   delayRange: "10-20",
@@ -178,6 +207,7 @@ export const DEFAULT_AI_CS_CONFIG: AiCsConfig = {
   productBoundaries:
     "Tidak ada sistem cicilan, tidak ada refund (karena produk digital langsung terbuka penuh), tidak menjanjikan hasil instan atau garansi pasti viral/kaya.",
   productUrl: "https://ruangcreativemuslim.com",
+  linkDeliveryFormat: "TEXT_LINK",
   buttonLabel: "Lihat Detail & Akses",
   step1Questions:
     "Lagi bikin konten apa sekarang?\nBiasanya pakai narasi suara atau teks doang?",
@@ -213,6 +243,17 @@ export function normalizeAiCsConfig(raw?: Partial<AiCsConfig> | null): AiCsConfi
   const toneStyle: AiCsToneStyle = validTones.includes(input.toneStyle as AiCsToneStyle)
     ? (input.toneStyle as AiCsToneStyle)
     : DEFAULT_AI_CS_CONFIG.toneStyle;
+
+  const validLinkFormats: AiCsLinkDeliveryFormat[] = [
+    "TEXT_LINK",
+    "BUTTON_AND_TEXT",
+    "BUTTON_ONLY",
+  ];
+  const linkDeliveryFormat: AiCsLinkDeliveryFormat = validLinkFormats.includes(
+    input.linkDeliveryFormat as AiCsLinkDeliveryFormat
+  )
+    ? (input.linkDeliveryFormat as AiCsLinkDeliveryFormat)
+    : DEFAULT_AI_CS_CONFIG.linkDeliveryFormat;
 
   const validTakeoverHours: Array<6 | 12 | 24> = [6, 12, 24];
   const humanTakeoverHours: 6 | 12 | 24 = validTakeoverHours.includes(
@@ -254,6 +295,7 @@ export function normalizeAiCsConfig(raw?: Partial<AiCsConfig> | null): AiCsConfi
       typeof input.productUrl === "string"
         ? input.productUrl
         : DEFAULT_AI_CS_CONFIG.productUrl,
+    linkDeliveryFormat,
     buttonLabel:
       typeof input.buttonLabel === "string" && input.buttonLabel.trim()
         ? input.buttonLabel
@@ -447,4 +489,65 @@ export function buildHandoverReply(
   }
 
   return resolveAiCsTemplateVars(template, opts);
+}
+
+/**
+ * Strips raw Markdown formatting (`**bold**`, `__bold__`, `` `code` ``, heading `#`)
+ * so Instagram DM bubbles look 100% typed by a real human across iOS, Android, and IG Lite.
+ */
+export function stripAiCsMarkdown(text: string): string {
+  if (!text || typeof text !== "string") return "";
+  return text
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .trim();
+}
+
+const POST_LINK_ACK_KEYWORDS_REGEX =
+  /\b(makasih|makasi|terima\s*kasih|trims|thanks|thank\s*you|thx|tq|oke|ok|okay|okey|siap|sip|sipp|baik|mantap|keren|alhamdulillah|noted|jazakallah|syukron)\b/i;
+
+const QUESTION_OR_FOLLOWUP_INTENT_REGEX =
+  /[?]|\b(berapa|gimana|bagaimana|kapan|dimana|di\s*mana|apa\s+itu|apakah|bisa\s+gak|bisa\s+nggak|bisa\s+tidak|link|kirim\s*ulang|mana\s*link|add[\s-]*on|addon|bayar|transfer|checkout|cara|daftar|beli|cicil|refund|garansi|error|gagal|kendala|tanya|nanya)\b/i;
+
+/**
+ * Detects short thank-you / acknowledgment replies after the link has already been sent
+ * (e.g. "Makasih ya kak", "Oke siap kak", "🙏") so the bot responds warmly instead of
+ * re-sending phantom link pointers.
+ */
+export function isPostLinkClosingAck(text: string): boolean {
+  const clean = (text || "").trim();
+  if (!clean || clean.length > 75) return false;
+  if (QUESTION_OR_FOLLOWUP_INTENT_REGEX.test(clean)) return false;
+
+  // Emoji-only acknowledgment
+  if (/^[🙏👍👌😊😁🙌❤️✨🤝🥰😍!.,\s]+$/u.test(clean)) return true;
+
+  return POST_LINK_ACK_KEYWORDS_REGEX.test(clean);
+}
+
+export function buildPostLinkThankYouReply(
+  toneStyle: AiCsToneStyle,
+  opts?: { firstName?: string | null; username?: string | null }
+): string {
+  const template =
+    toneStyle === "AKRAB_LOGUE"
+      ? "{Sama-sama|Santai aja} {first_name}! {Semoga cocok dan lancar praktekinnya ya|Semoga bermanfaat ya}, kalau nanti ada yang mau ditanyain tinggal DM lagi aja 🙌"
+      : "{Sama-sama|Terima kasih kembali} {first_name}! {Semoga bermanfaat dan lancar praktekinnya ya|Semoga cocok ya kak}, kalau nanti ada yang mau ditanyain tinggal kabarin lagi aja 🙌";
+  return resolveAiCsTemplateVars(template, opts);
+}
+
+/**
+ * Checks whether a text bubble points to a link/button underneath (e.g. "klik tombol di bawah 👇").
+ * Used to strip phantom button/link pointers when guardrails intentionally suppressed link delivery.
+ */
+export function isPhantomLinkPointerBubble(text: string): boolean {
+  const clean = (text || "").trim();
+  if (!clean) return false;
+  return (
+    /\b(berikut\s+link|ini\s+link|link\s+(pembelian|akses|detail|checkout)|klik\s+(tombol|link)\s*(di\s*bawah)?|tinggal\s+klik\s+(tombol|di\s*bawah|ya\s+kak))\b/i.test(
+      clean
+    ) && !/https?:\/\//i.test(clean)
+  );
 }

@@ -257,28 +257,74 @@ export function AiCsPhoneSimulator({
                       }}
                     />
                   </div>
-                  <div className="max-w-[84%] space-y-1">
+                  <div className="max-w-[84%] space-y-1.5">
                     {msg.sentLink ? (
-                      <div className="rounded-2xl rounded-tl-xs bg-gray-100 dark:bg-[#202024] border border-gray-200/80 dark:border-white/10 p-2.5 space-y-2 shadow-2xs">
-                        <p className="text-[11px] leading-relaxed text-gray-900 dark:text-white whitespace-pre-wrap break-words font-medium">
-                          {msg.text}
-                        </p>
-                        <a
-                          href={
-                            /^https?:\/\//i.test(config.productUrl)
+                      config.linkDeliveryFormat === "TEXT_LINK" ? (
+                        <div className="rounded-2xl rounded-tl-xs bg-gray-100 dark:bg-[#202024] border border-gray-200/80 dark:border-white/10 px-3 py-2 space-y-1.5 shadow-2xs">
+                          <p className="text-[11px] leading-relaxed text-gray-900 dark:text-white whitespace-pre-wrap break-words font-medium">
+                            {msg.text}
+                          </p>
+                          <a
+                            href={
+                              /^https?:\/\//i.test(config.productUrl)
+                                ? config.productUrl
+                                : `https://${config.productUrl}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[10.5px] leading-snug text-blue-600 dark:text-blue-400 underline break-all hover:opacity-80"
+                          >
+                            {/^https?:\/\//i.test(config.productUrl)
                               ? config.productUrl
-                              : `https://${config.productUrl}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full py-1.5 px-2.5 rounded-xl bg-white dark:bg-[#2a2a2e] border border-gray-200/80 dark:border-white/15 shadow-2xs text-center text-[11px] font-bold text-violet-600 dark:text-violet-400 flex items-center justify-center gap-1 hover:opacity-90 transition-opacity"
-                        >
-                          <span className="truncate">
-                            {(config.buttonLabel || "Lihat Detail & Akses").slice(0, 20)}
-                          </span>
-                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                        </a>
-                      </div>
+                              : `https://${config.productUrl}`}
+                          </a>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="rounded-2xl rounded-tl-xs bg-gray-100 dark:bg-[#202024] border border-gray-200/80 dark:border-white/10 p-2.5 space-y-2 shadow-2xs">
+                            <p className="text-[11px] leading-relaxed text-gray-900 dark:text-white whitespace-pre-wrap break-words font-medium">
+                              {msg.text}
+                            </p>
+                            <a
+                              href={
+                                /^https?:\/\//i.test(config.productUrl)
+                                  ? config.productUrl
+                                  : `https://${config.productUrl}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-full py-1.5 px-2.5 rounded-xl bg-white dark:bg-[#2a2a2e] border border-gray-200/80 dark:border-white/15 shadow-2xs text-center text-[11px] font-bold text-violet-600 dark:text-violet-400 flex items-center justify-center gap-1 hover:opacity-90 transition-opacity"
+                            >
+                              <span className="truncate">
+                                {(config.buttonLabel || "Lihat Detail & Akses").slice(0, 20)}
+                              </span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                          </div>
+
+                          {config.linkDeliveryFormat === "BUTTON_AND_TEXT" && (
+                            <div className="rounded-2xl rounded-tl-xs bg-gray-100 dark:bg-[#202024] border border-gray-200/80 dark:border-white/10 px-3 py-2 space-y-1 shadow-2xs">
+                              <p className="text-[10.5px] leading-relaxed text-gray-800 dark:text-gray-200 font-medium">
+                                Kalau tombol di atas belum muncul di aplikasi IG-nya, bisa langsung klik link ini ya kak 👇
+                              </p>
+                              <a
+                                href={
+                                  /^https?:\/\//i.test(config.productUrl)
+                                    ? config.productUrl
+                                    : `https://${config.productUrl}`
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block text-[10px] leading-snug text-blue-600 dark:text-blue-400 underline break-all hover:opacity-80"
+                              >
+                                {/^https?:\/\//i.test(config.productUrl)
+                                  ? config.productUrl
+                                  : `https://${config.productUrl}`}
+                              </a>
+                            </div>
+                          )}
+                        </>
+                      )
                     ) : (
                       <div className="rounded-2xl rounded-tl-xs bg-gray-100 dark:bg-[#202024] border border-gray-200/80 dark:border-white/10 px-3 py-2 shadow-2xs">
                         <p className="text-[11px] leading-relaxed text-gray-900 dark:text-white whitespace-pre-wrap break-words font-medium">

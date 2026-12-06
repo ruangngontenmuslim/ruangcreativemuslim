@@ -591,13 +591,19 @@ export async function scheduleAiCsDmReply(params: {
           Boolean(freshAiConfig.productUrl && freshAiConfig.productUrl.trim());
 
         let messagePayload: Record<string, unknown> = { text: bubbleText };
+        let finalDeliveryUrl = "";
+        const linkFormat = freshAiConfig.linkDeliveryFormat;
+
         if (attachLinkNow) {
           const btnTitle = (freshAiConfig.buttonLabel || "Lihat Detail & Akses")
             .trim()
             .slice(0, 20);
-          const trackedUrl = buildTrackedUrl(
+          const rawUrlWithProto = /^https?:\/\//i.test(freshAiConfig.productUrl.trim())
+            ? freshAiConfig.productUrl.trim()
+            : `https://${freshAiConfig.productUrl.trim()}`;
+          finalDeliveryUrl = buildTrackedUrl(
             origin,
-            freshAiConfig.productUrl,
+            rawUrlWithProto,
             freshConv.rule.id,
             freshAiConfig.enableLinkTracking,
             convLog.id,
@@ -605,13 +611,20 @@ export async function scheduleAiCsDmReply(params: {
             btnTitle,
             "AI CS Closing"
           );
-          messagePayload = buildButtonTemplateMessage(bubbleText, [
-            {
-              type: "web_url",
-              url: trackedUrl,
-              title: btnTitle,
-            },
-          ]);
+
+          if (linkFormat === "TEXT_LINK") {
+            messagePayload = {
+              text: `${bubbleText}\n\n${finalDeliveryUrl}`.slice(0, 1000),
+            };
+          } else {
+            messagePayload = buildButtonTemplateMessage(bubbleText, [
+              {
+                type: "web_url",
+                url: finalDeliveryUrl,
+                title: btnTitle,
+              },
+            ]);
+          }
         }
 
         const sendRes = await postToMetaGraph(
@@ -642,6 +655,45 @@ export async function scheduleAiCsDmReply(params: {
           }
           if (attachLinkNow) {
             linkDelivered = true;
+          }
+        }
+
+        // Hybrid mode ("BUTTON_AND_TEXT"): send 1 short plain-text fallback URL bubble
+        // so IG Lite / outdated IG mobile apps that fail to render Button Template still receive a clickable link!
+        if (
+          attachLinkNow &&
+          linkFormat === "BUTTON_AND_TEXT" &&
+          finalDeliveryUrl
+        ) {
+          await postToMetaGraph(
+            `/me/messages`,
+            {
+              recipient: { id: senderId },
+              sender_action: "typing_on",
+            },
+            account.accessToken
+          ).catch(() => {});
+          await sleep(1200);
+
+          const fallbackText =
+            freshAiConfig.toneStyle === "AKRAB_LOGUE"
+              ? `Kalau tombol di atas belum muncul di aplikasi IG-nya, bisa langsung klik lewat sini ya 👇\n${finalDeliveryUrl}`
+              : `Kalau tombol di atas belum muncul di aplikasi IG-nya, bisa langsung klik link ini ya kak 👇\n${finalDeliveryUrl}`;
+
+          const fallbackRes = await postToMetaGraph(
+            `/me/messages`,
+            {
+              recipient: { id: senderId },
+              message: { text: fallbackText.slice(0, 1000) },
+            },
+            account.accessToken
+          );
+          if (fallbackRes.ok) {
+            const fbBody = await fallbackRes.json().catch(() => ({}));
+            if (fbBody?.message_id) {
+              recordRecentBotMid(fbBody.message_id);
+              sentMids.push(String(fbBody.message_id));
+            }
           }
         }
 
