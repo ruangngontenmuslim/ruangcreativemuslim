@@ -382,6 +382,7 @@ model InstagramAccount {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   rules           InstagramAutomationRule[]
   logs            InstagramAutomationLog[]
+  aiConversations InstagramAiConversation[]
 
   @@index([userId])
   @@index([pageId])
@@ -406,6 +407,7 @@ model InstagramAutomationRule {
 
   account         InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   logs            InstagramAutomationLog[]
+  aiConversations InstagramAiConversation[]
 
   @@index([accountId, isActive])
   @@map("instagram_automation_rules")
@@ -430,5 +432,32 @@ model InstagramAutomationLog {
   @@index([accountId, createdAt])
   @@index([ruleId])
   @@map("instagram_automation_logs")
+}
+
+model InstagramAiConversation {
+  id                 String    @id @default(cuid())
+  accountId          String    @map("account_id")
+  ruleId             String?   @map("rule_id")
+  senderId           String    @map("sender_id")
+  senderUsername     String?   @map("sender_username")
+  funnelStage        String    @default("TANYA") @map("funnel_stage") // TANYA, VALIDASI, REKOMENDASI, CLOSING, PAUSED_POLITE
+  messagesJson       String    @default("[]") @db.Text @map("messages_json")
+  botSentMessageIds  String[]  @default([]) @map("bot_sent_message_ids")
+  linkSentCount      Int       @default(0) @map("link_sent_count")
+  replyCount24h      Int       @default(0) @map("reply_count_24h")
+  replyWindowStart   DateTime? @map("reply_window_start")
+  lastUserMessageId  String?   @map("last_user_message_id")
+  lastUserMessageAt  DateTime? @map("last_user_message_at")
+  humanTakeoverUntil DateTime? @map("human_takeover_until")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  account            InstagramAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rule               InstagramAutomationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, senderId])
+  @@index([accountId, updatedAt])
+  @@index([ruleId])
+  @@map("instagram_ai_conversations")
 }
 

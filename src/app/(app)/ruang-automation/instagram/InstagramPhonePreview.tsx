@@ -27,6 +27,7 @@ import {
 import { InstagramIcon } from "../components/AutomationIcons";
 import { MessagePreviewRenderer } from "../components/MessagePreviewRenderer";
 import { resolvePreviewVariables } from "../utils/automationHelpers";
+import { AiCsPhoneSimulator } from "./components/AiCsPhoneSimulator";
 
 interface InstagramPhonePreviewProps {
   ruleFormData: any;
@@ -110,6 +111,8 @@ export function InstagramPhonePreview({
       ? (ruleFormData.keywords[0]?.trim() || "mau")
       : "mau";
 
+  const isAiCsDmMode = isDmTarget && ruleFormData?.dmReplyMode === "AI_CS";
+
   return (
     <div
       className={
@@ -120,9 +123,17 @@ export function InstagramPhonePreview({
       {/* Header Pratinjau */}
       {!hideHeader && (
         <div className="flex items-center justify-between pb-4 border-b border-gray-200/60 dark:border-white/5">
-          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-            Pratinjau
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+              {isAiCsDmMode ? "Pratinjau & Simulator AI CS" : "Pratinjau"}
+            </h3>
+            {isAiCsDmMode && (
+              <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-400 text-[10px] font-bold flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Interaktif
+              </span>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <button
@@ -287,8 +298,16 @@ export function InstagramPhonePreview({
                   </div>
                 </div>
 
-                {/* Scrollable Chat Area */}
-                <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs bg-gray-50/50 dark:bg-[#121214]">
+                {isAiCsDmMode ? (
+                  <AiCsPhoneSimulator
+                    aiCsConfig={ruleFormData?.aiCsConfig}
+                    previewAvatarUrl={previewAvatarUrl}
+                    previewUsername={previewUsername}
+                  />
+                ) : (
+                  <>
+                    {/* Scrollable Chat Area */}
+                    <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs bg-gray-50/50 dark:bg-[#121214]">
                   {isDmTarget ? (
                     /* Incoming Trigger DM Bubble from User (Pesan Instagram) */
                     <div className="flex justify-end pt-1 animate-in fade-in slide-in-from-bottom-1 duration-200">
@@ -666,26 +685,28 @@ export function InstagramPhonePreview({
                   )}
                 </div>
 
-                {/* Instagram DM Bottom Bar */}
-                <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-white/5 bg-white dark:bg-black shrink-0">
-                  {/* Purple Camera Circle */}
-                  <button
-                    type="button"
-                    className="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0 shadow-xs"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                  </button>
+                    {/* Instagram DM Bottom Bar */}
+                    <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-white/5 bg-white dark:bg-black shrink-0">
+                      {/* Purple Camera Circle */}
+                      <button
+                        type="button"
+                        className="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0 shadow-xs"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                      </button>
 
-                  {/* Pill Input Bar */}
-                  <div className="flex-1 flex items-center justify-between px-3 py-1.5 rounded-full bg-gray-100 dark:bg-[#202024] text-xs text-gray-400">
-                    <span className="text-[11px]">Message...</span>
-                    <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                      <Mic className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
-                      <ImageIcon className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
-                      <Plus className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
+                      {/* Pill Input Bar */}
+                      <div className="flex-1 flex items-center justify-between px-3 py-1.5 rounded-full bg-gray-100 dark:bg-[#202024] text-xs text-gray-400">
+                        <span className="text-[11px]">Message...</span>
+                        <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                          <Mic className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
+                          <ImageIcon className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
+                          <Plus className="w-3.5 h-3.5 hover:text-gray-900 dark:hover:text-white cursor-pointer" />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
             ) : isStoryTarget ? (
               /* INSTAGRAM STORY VIEW */

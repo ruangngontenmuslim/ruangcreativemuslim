@@ -84,6 +84,7 @@ export async function GET(req: NextRequest) {
           if (cfg.buttonUrl) allowedUrls.push(cfg.buttonUrl);
           if (cfg.buttonUrl2) allowedUrls.push(cfg.buttonUrl2);
           if (cfg.buttonUrl3) allowedUrls.push(cfg.buttonUrl3);
+          if (cfg.aiCsConfig?.productUrl) allowedUrls.push(cfg.aiCsConfig.productUrl);
         } catch {}
       }
     }

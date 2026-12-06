@@ -85,7 +85,15 @@ import {
   MessageCarouselSlideItem,
   MessageQuickReplyItem,
 } from "./components/MessagePayloadBuilder";
+import {
+  DEFAULT_AI_CS_CONFIG,
+  DmReplyMode,
+  normalizeAiCsConfig,
+} from "@/lib/ai/instagramAiCsTypes";
 
+
+// Feature flag: Visual Flow Builder temporarily disabled (code preserved for future re-enable)
+const FLOW_BUILDER_ENABLED = false;
 
 export default function RuangAutomationClient({
   initialData,
@@ -166,13 +174,13 @@ export default function RuangAutomationClient({
   const displayAccount = currentAgent || account;
   const isAccountLinked = Boolean(displayAccount && displayAccount.isLinked);
 
-  // Synchronize mode=flow and ruleId from URL query
+  // Synchronize mode=flow and ruleId from URL query (disabled while FLOW_BUILDER_ENABLED is false)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const modeFromUrl = params.get("mode");
     const ruleIdFromUrl = params.get("ruleId");
-    if (modeFromUrl === "flow") {
+    if (FLOW_BUILDER_ENABLED && modeFromUrl === "flow") {
       setActiveStudioMode("FLOW");
       setActiveIgTab("komentar");
       if (ruleIdFromUrl && data.rules && Array.isArray(data.rules)) {
@@ -181,6 +189,11 @@ export default function RuangAutomationClient({
           setFlowStudioRule(found);
         }
       }
+    } else if (!FLOW_BUILDER_ENABLED && modeFromUrl === "flow") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("mode");
+      url.searchParams.delete("ruleId");
+      window.history.replaceState(null, "", url.toString());
     }
   }, [data.rules]);
 
@@ -799,6 +812,8 @@ export default function RuangAutomationClient({
     askContactInvalidMessage: "Waduh, format emailnya kayaknya belum pas nih kak 😅 Coba cek dan ketik ulang email aktif kamu ya 🙏",
     featureLinkTracking: true,
     replyHeartReaction: false,
+    dmReplyMode: "TEMPLATE" as DmReplyMode,
+    aiCsConfig: { ...DEFAULT_AI_CS_CONFIG },
     isActive: true,
   });
 
@@ -905,6 +920,10 @@ export default function RuangAutomationClient({
   const handleOpenAddRuleChoiceModal = () => {
     if (!isAccountLinked) {
       showToast("error", "Silakan hubungkan akun Instagram terlebih dahulu untuk membuat aturan automasi.");
+      return;
+    }
+    if (!FLOW_BUILDER_ENABLED) {
+      handleOpenAddRuleModal();
       return;
     }
     setIsBuilderChoiceModalOpen(true);
@@ -1019,6 +1038,8 @@ export default function RuangAutomationClient({
       askContactInvalidMessage: "Waduh, format emailnya kayaknya belum pas nih kak 😅 Coba cek dan ketik ulang email aktif kamu ya 🙏",
       featureLinkTracking: true,
       replyHeartReaction: false,
+      dmReplyMode: "TEMPLATE",
+      aiCsConfig: { ...DEFAULT_AI_CS_CONFIG },
       isActive: true,
     });
     setIsTargetDropdownOpen(false);
@@ -1030,7 +1051,7 @@ export default function RuangAutomationClient({
 
   const handleOpenEditRuleModal = (rule: any, forceBasic: boolean = false) => {
     const config = parseClientRuleConfig(rule.dmMessage);
-    if (!forceBasic && (config?.builderMode === "FLOW" || config?.flowMeta?.builderMode === "FLOW")) {
+    if (FLOW_BUILDER_ENABLED && !forceBasic && (config?.builderMode === "FLOW" || config?.flowMeta?.builderMode === "FLOW")) {
       setFlowStudioRule(rule);
       setActiveStudioMode("FLOW");
       setActiveIgTab("komentar");
@@ -1224,7 +1245,9 @@ export default function RuangAutomationClient({
       liveContents: initialLiveContents,
       triggerCommentType:
         target === "Pesan Instagram"
-          ? "KEYWORDS"
+          ? (config.dmReplyMode === "AI_CS"
+              ? ((config.triggerCommentType as "KEYWORDS" | "ALL") || (keywordsStr.trim() ? "KEYWORDS" : "ALL"))
+              : "KEYWORDS")
           : (config.triggerCommentType as "KEYWORDS" | "ALL") || (keywordsStr.trim() ? "KEYWORDS" : "ALL"),
       keywords: keywordsStr || "mau, harga, info, spill",
       keywordRule:
@@ -1307,6 +1330,8 @@ export default function RuangAutomationClient({
       askContactInvalidMessage: config.askContactInvalidMessage || "Waduh, format emailnya kayaknya belum pas nih kak 😅 Coba cek dan ketik ulang email aktif kamu ya 🙏",
       featureLinkTracking: config.featureLinkTracking ?? true,
       replyHeartReaction: config.replyHeartReaction ?? false,
+      dmReplyMode: (config.dmReplyMode === "AI_CS" ? "AI_CS" : "TEMPLATE") as DmReplyMode,
+      aiCsConfig: normalizeAiCsConfig(config.aiCsConfig),
       isActive: rule.isActive ?? true,
     });
     setIsTargetDropdownOpen(false);
@@ -1446,12 +1471,28 @@ export default function RuangAutomationClient({
       ruleFormData.targetOtomasi === "Pesan Instagram" ||
       ruleFormData.postType === "DM";
 
+    const isAiCsDmPayload =
+      isDmRulePayload && ruleFormData.dmReplyMode === "AI_CS";
+
     if (isLiveRulePayload && (!ruleFormData.liveContents || ruleFormData.liveContents.length === 0)) {
       showToast("error", "Minimal tambahkan 1 konten untuk Live Instagram");
       return;
     }
 
-    if (isDmRulePayload && !ruleFormData.keywords.trim()) {
+    if (isAiCsDmPayload) {
+      if (ruleFormData.triggerCommentType === "KEYWORDS" && !ruleFormData.keywords.trim()) {
+        showToast("error", "Keyword pemicu pesan wajib diisi (atau pilih Semua Pesan DM)");
+        return;
+      }
+      if (!ruleFormData.aiCsConfig?.productName?.trim()) {
+        showToast("error", "Nama produk wajib diisi untuk AI CS Interaktif");
+        return;
+      }
+      if (!ruleFormData.aiCsConfig?.productUrl?.trim()) {
+        showToast("error", "Link produk / checkout wajib diisi untuk AI CS Interaktif");
+        return;
+      }
+    } else if (isDmRulePayload && !ruleFormData.keywords.trim()) {
       showToast("error", "Keyword pemicu pesan wajib diisi");
       return;
     }
@@ -1465,6 +1506,13 @@ export default function RuangAutomationClient({
               .filter(Boolean)
           )
         )
+      : isAiCsDmPayload
+      ? ruleFormData.triggerCommentType === "ALL"
+        ? []
+        : (ruleFormData.keywords || "")
+            .split(",")
+            .map((k) => k.trim())
+            .filter(Boolean)
       : isDmRulePayload
       ? (ruleFormData.keywords || "mau")
           .split(",")
@@ -1494,39 +1542,51 @@ export default function RuangAutomationClient({
       setCachedCoverUrl(chosenPostId, postCoverUrl);
     }
 
+    const normalizedAiCsConfig = isAiCsDmPayload
+      ? normalizeAiCsConfig(ruleFormData.aiCsConfig)
+      : undefined;
+
     const firstLiveContent = isLiveRulePayload && ruleFormData.liveContents.length > 0 ? ruleFormData.liveContents[0] : null;
     const primaryButton = isLiveRulePayload
       ? (firstLiveContent?.buttons && firstLiveContent.buttons.length > 0 ? firstLiveContent.buttons[0] : null)
       : (ruleFormData.buttons && ruleFormData.buttons.length > 0 ? ruleFormData.buttons[0] : null);
     const effectiveMsgType = isLiveRulePayload ? (firstLiveContent?.messageType || "PLAIN_TEXT") : ruleFormData.messageType;
-    const buttonText = effectiveMsgType === "BUTTON_TEMPLATE" && primaryButton?.label ? primaryButton.label.trim() : null;
-    const buttonUrl = effectiveMsgType === "BUTTON_TEMPLATE" && primaryButton?.url ? primaryButton.url.trim() : null;
+    const buttonText = isAiCsDmPayload
+      ? (normalizedAiCsConfig?.buttonLabel?.trim() || "Lihat Detail & Akses")
+      : (effectiveMsgType === "BUTTON_TEMPLATE" && primaryButton?.label ? primaryButton.label.trim() : null);
+    const buttonUrl = isAiCsDmPayload
+      ? (normalizedAiCsConfig?.productUrl?.trim() || null)
+      : (effectiveMsgType === "BUTTON_TEMPLATE" && primaryButton?.url ? primaryButton.url.trim() : null);
 
     const extendedConfig = {
-      mainMessage: isLiveRulePayload
+      mainMessage: isAiCsDmPayload
+        ? `[AI CS Interaktif] ${normalizedAiCsConfig?.productName || "Produk"}`
+        : isLiveRulePayload
         ? (firstLiveContent?.message || "Halo {first_name}! Terima kasih sudah berkomentar di Live kami.")
         : (ruleFormData.dmMessage || "Halo @username! Terima kasih sudah tertarik."),
+      dmReplyMode: isDmRulePayload ? (ruleFormData.dmReplyMode || "TEMPLATE") : "TEMPLATE",
+      aiCsConfig: normalizedAiCsConfig,
       messageType: effectiveMsgType,
       buttons: ruleFormData.buttons,
       quickReplies: ruleFormData.quickReplies,
       carouselSlides: ruleFormData.carouselSlides,
       liveContents: isLiveRulePayload ? ruleFormData.liveContents : undefined,
-      featureWelcomeMessage: ruleFormData.featureWelcomeMessage,
+      featureWelcomeMessage: isAiCsDmPayload ? false : ruleFormData.featureWelcomeMessage,
       welcomeMessageType: ruleFormData.welcomeMessageType,
       welcomeMessage: ruleFormData.welcomeMessage,
       welcomeButtonLabel: ruleFormData.welcomeButtonLabel,
-      featureAskForFollow: ruleFormData.featureAskForFollow,
+      featureAskForFollow: isAiCsDmPayload ? false : ruleFormData.featureAskForFollow,
       askForFollowMessageType: ruleFormData.askForFollowMessageType,
       askForFollowMessage: ruleFormData.askForFollowMessage,
       askForFollowButtonLabel: ruleFormData.askForFollowButtonLabel,
       askForFollowHasRetry: ruleFormData.askForFollowHasRetry,
       askForFollowRetryMessage: ruleFormData.askForFollowRetryMessage,
       askForFollowRetryButtonLabel: ruleFormData.askForFollowRetryButtonLabel,
-      featureAskForContact: ruleFormData.featureAskForContact,
+      featureAskForContact: isAiCsDmPayload ? false : ruleFormData.featureAskForContact,
       askContactType: ruleFormData.askContactType,
       askContactMessage: ruleFormData.askContactMessage,
       askContactInvalidMessage: ruleFormData.askContactInvalidMessage,
-      featureFollowUp: ruleFormData.featureFollowUp,
+      featureFollowUp: isAiCsDmPayload ? false : ruleFormData.featureFollowUp,
       followUpDelay: ruleFormData.followUpDelay,
       followUpCondition: ruleFormData.followUpCondition,
       followUpMessageType: ruleFormData.followUpMessageType,
@@ -1535,13 +1595,21 @@ export default function RuangAutomationClient({
       followUpButtons: ruleFormData.followUpButtons,
       followUpCarouselSlides: ruleFormData.followUpCarouselSlides,
       followUpQuickReplies: ruleFormData.followUpQuickReplies,
-      featureReplyComment: ruleFormData.featureReplyComment,
-      featureLinkTracking: ruleFormData.featureLinkTracking,
+      featureReplyComment: isAiCsDmPayload ? false : ruleFormData.featureReplyComment,
+      featureLinkTracking: isAiCsDmPayload
+        ? Boolean(normalizedAiCsConfig?.enableLinkTracking)
+        : ruleFormData.featureLinkTracking,
       replyHeartReaction: ruleFormData.replyHeartReaction,
       targetOtomasi: ruleFormData.targetOtomasi,
       storyMentionFrequency: ruleFormData.storyMentionFrequency || "24 jam sekali",
       keywordRule: ruleFormData.keywordRule,
-      triggerCommentType: isStoryMentionRule ? "ALL" : (isLiveRulePayload || isDmRulePayload) ? "KEYWORDS" : ruleFormData.triggerCommentType,
+      triggerCommentType: isStoryMentionRule
+        ? "ALL"
+        : isAiCsDmPayload
+        ? ruleFormData.triggerCommentType
+        : (isLiveRulePayload || isDmRulePayload)
+        ? "KEYWORDS"
+        : ruleFormData.triggerCommentType,
       postPermalink: ruleFormData.targetOtomasi === "Postingan Tertentu"
         ? (selectedPost?.permalink || (ruleFormData.postId === editingRule?.specificPostId ? existingRuleConfig.postPermalink : null) || null)
         : null,
@@ -1814,7 +1882,7 @@ export default function RuangAutomationClient({
   return (
     <div
       className={`flex-1 w-full mx-auto animate-in fade-in duration-300 ${
-        activeStudioMode === "FLOW"
+        FLOW_BUILDER_ENABLED && activeStudioMode === "FLOW"
           ? "w-full max-w-[1720px] px-3 sm:px-6 py-0.5 flex flex-col flex-1 h-[calc(100dvh-125px)] max-h-[calc(100dvh-125px)] overflow-hidden"
           : selectedPlatform === null
           ? "max-w-7xl p-4 md:p-8"
@@ -1949,7 +2017,7 @@ export default function RuangAutomationClient({
         /* ========================================================================= */
         /* LEVEL 3: WORKSPACE AGEN AKTIF (MODULAR PER FITUR INSTAGRAM) */
         /* ========================================================================= */
-        activeStudioMode === "FLOW" ? (
+        FLOW_BUILDER_ENABLED && activeStudioMode === "FLOW" ? (
           <div className="w-full flex-1 flex flex-col h-full min-h-0 overflow-hidden animate-in fade-in duration-200">
             <InstagramFlowRuleStudio
               initialRule={flowStudioRule}
@@ -2473,26 +2541,28 @@ export default function RuangAutomationClient({
       {/* ========================================================================= */}
       {/* MODAL POPUP: PILIHAN MODE PEMBUATAN OTOMASI (BASIC VS FLOW BUILDER) */}
       {/* ========================================================================= */}
-      <AutomationBuilderChoiceModal
-        isOpen={isBuilderChoiceModalOpen}
-        onClose={() => setIsBuilderChoiceModalOpen(false)}
-        onSelectBasicBuilder={() => {
-          setIsBuilderChoiceModalOpen(false);
-          handleOpenAddRuleModal();
-        }}
-        onSelectFlowBuilder={() => {
-          setIsBuilderChoiceModalOpen(false);
-          setFlowStudioRule(null);
-          setActiveStudioMode("FLOW");
-          setActiveIgTab("komentar");
-          if (typeof window !== "undefined") {
-            const url = new URL(window.location.href);
-            url.searchParams.set("mode", "flow");
-            url.searchParams.delete("ruleId");
-            window.history.replaceState(null, "", url.toString());
-          }
-        }}
-      />
+      {FLOW_BUILDER_ENABLED && (
+        <AutomationBuilderChoiceModal
+          isOpen={isBuilderChoiceModalOpen}
+          onClose={() => setIsBuilderChoiceModalOpen(false)}
+          onSelectBasicBuilder={() => {
+            setIsBuilderChoiceModalOpen(false);
+            handleOpenAddRuleModal();
+          }}
+          onSelectFlowBuilder={() => {
+            setIsBuilderChoiceModalOpen(false);
+            setFlowStudioRule(null);
+            setActiveStudioMode("FLOW");
+            setActiveIgTab("komentar");
+            if (typeof window !== "undefined") {
+              const url = new URL(window.location.href);
+              url.searchParams.set("mode", "flow");
+              url.searchParams.delete("ruleId");
+              window.history.replaceState(null, "", url.toString());
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

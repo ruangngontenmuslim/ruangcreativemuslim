@@ -6,6 +6,10 @@ import { handleCommentEvent } from "./handlers/commentHandler";
 import { handlePostbackEvent } from "./handlers/postbackHandler";
 import { handleStoryEvent } from "./handlers/storyHandler";
 import { handleIncomingDmEvent } from "./handlers/dmHandler";
+import { handleOwnerEchoTakeover } from "./handlers/aiDmSalesHandler";
+
+// Allow Next.js after() background AI CS tasks (natural delay + Groq + typing) to complete safely
+export const maxDuration = 60;
 
 /**
  * 1. GET Handler: Verifikasi Meta Webhook
@@ -122,8 +126,10 @@ export async function POST(req: NextRequest) {
       // =========================================================================
       const messagingList = entry.messaging || [];
       for (const msgEvent of messagingList) {
-        // Abaikan echo message (pesan keluar dari bot sendiri yang direfleksikan kembali oleh Meta)
+        // Tangani echo message: deteksi balasan manual pemilik akun (Auto Human Takeover untuk AI CS DM),
+        // lalu tetap abaikan dari pipeline bot masuk agar tidak terjadi loop
         if (msgEvent.message?.is_echo) {
+          await handleOwnerEchoTakeover(account, msgEvent);
           continue;
         }
 

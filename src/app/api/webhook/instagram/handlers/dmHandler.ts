@@ -10,6 +10,10 @@ import {
   resolveVariables,
   stringifyLogMeta,
 } from "./webhookHelpers";
+import {
+  scheduleAiCsDmReply,
+  tryContinueActiveAiCsConversation,
+} from "./aiDmSalesHandler";
 
 // In-Memory Debounce Cache untuk Pesan DM Masuk
 const processedDms = new Map<string, number>();
@@ -151,7 +155,20 @@ export async function handleIncomingDmEvent(
     return;
   }
 
-  // 4. Cek Aturan Otomasi Pesan Instagram (triggerType === "DM")
+  // 4. Lanjutkan sesi percakapan AI CS DM yang sedang aktif (dalam 24 jam) tanpa perlu ulang keyword
+  const continuedAiCs = await tryContinueActiveAiCsConversation({
+    account,
+    origin,
+    senderId,
+    senderUsername,
+    msgText,
+    messageId,
+  });
+  if (continuedAiCs) {
+    return;
+  }
+
+  // 5. Cek Aturan Otomasi Pesan Instagram (triggerType === "DM")
   let dmRuleHandled = false;
 
   // Deduplikasi Idempotency berdasarkan messageId
@@ -170,6 +187,8 @@ export async function handleIncomingDmEvent(
 
     let matchedDmRule: any = null;
     let dmRuleConfig: any = {};
+    let fallbackAllRule: any = null;
+    let fallbackAllConfig: any = {};
 
     for (const rule of activeDmRules) {
       let cfg: any = {};
@@ -187,9 +206,11 @@ export async function handleIncomingDmEvent(
       const ruleStyle = cfg.keywordRule || "Contains";
 
       if (triggerTypeSetting === "ALL") {
-        matchedDmRule = rule;
-        dmRuleConfig = cfg;
-        break;
+        // Simpan aturan ALL sebagai fallback agar aturan kata kunci spesifik tetap diprioritaskan
+        if (!fallbackAllRule) {
+          fallbackAllRule = rule;
+          fallbackAllConfig = cfg;
+        }
       } else if (
         msgText.trim().length > 0 &&
         checkKeywordMatch(msgText, rule.keywords, ruleStyle)
@@ -200,11 +221,31 @@ export async function handleIncomingDmEvent(
       }
     }
 
+    if (!matchedDmRule && fallbackAllRule) {
+      matchedDmRule = fallbackAllRule;
+      dmRuleConfig = fallbackAllConfig;
+    }
+
     if (matchedDmRule) {
       dmRuleHandled = true;
       console.log(
         `💬 [Meta Webhook] DM Automation Rule "${matchedDmRule.name}" matched for sender ${senderId} (msg: "${msgText}")`
       );
+
+      // Cabang terisolasi: Jika aturan DM menggunakan mode AI CS Interaktif, jalankan via background after()
+      if (dmRuleConfig?.dmReplyMode === "AI_CS") {
+        await scheduleAiCsDmReply({
+          account,
+          rule: matchedDmRule,
+          ruleConfig: dmRuleConfig,
+          origin,
+          senderId,
+          senderUsername,
+          msgText,
+          messageId,
+        });
+        return;
+      }
 
       const initialMeta: Record<string, any> = {
         senderId,

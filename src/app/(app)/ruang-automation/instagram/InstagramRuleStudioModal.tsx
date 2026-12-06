@@ -3,9 +3,11 @@
 import React from "react";
 import {
   AlertCircle,
+  Bot,
   Check,
   ChevronDown,
   Info,
+  MessageSquare,
   Plus,
   RefreshCw,
   Trash2,
@@ -15,6 +17,8 @@ import { MessagePayloadBuilder } from "../components/MessagePayloadBuilder";
 import { AdditionalFeaturesBuilder } from "../components/AdditionalFeaturesBuilder";
 import { TriggerKeywordBuilder } from "../components/TriggerKeywordBuilder";
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
+import { AiCsDmConfigSection } from "./components/AiCsDmConfigSection";
+import { DEFAULT_AI_CS_CONFIG } from "@/lib/ai/instagramAiCsTypes";
 import { Switch } from "@/components/ui/Switch";
 import { Button } from "@/components/ui/Button";
 
@@ -109,6 +113,7 @@ export function InstagramRuleStudioModal({
     ruleFormData.targetOtomasi === "Live Instagram" || ruleFormData.postType === "LIVE";
   const isDmTarget =
     ruleFormData.targetOtomasi === "Pesan Instagram" || ruleFormData.postType === "DM";
+  const isAiCsDmMode = isDmTarget && ruleFormData.dmReplyMode === "AI_CS";
 
   const activeLiveContent =
     ruleFormData.liveContents[activeLiveContentIdx] || ruleFormData.liveContents[0] || null;
@@ -251,7 +256,7 @@ export function InstagramRuleStudioModal({
                                     setRuleFormData({
                                       ...ruleFormData,
                                       targetOtomasi: item,
-                                      ...(item === "Pesan Instagram"
+                                      ...(item === "Pesan Instagram" && ruleFormData.dmReplyMode !== "AI_CS"
                                         ? { triggerCommentType: "KEYWORDS" as const }
                                         : {}),
                                       postType:
@@ -296,6 +301,92 @@ export function InstagramRuleStudioModal({
                       </div>
                     )}
                   </div>
+
+                  {/* 2b. Mode Balasan DM (Hanya muncul ketika Target Otomasi === Pesan Instagram) */}
+                  {isDmTarget && (
+                    <div className="space-y-2 pt-1 animate-in fade-in duration-200">
+                      <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                        Mode Balasan Pesan DM <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {/* Mode 1: Balasan Template Standar (Existing flow 100% untouched) */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRuleFormData({
+                              ...ruleFormData,
+                              dmReplyMode: "TEMPLATE",
+                              triggerCommentType: "KEYWORDS",
+                            });
+                            setActivePreviewTab("DM");
+                          }}
+                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                            !isAiCsDmMode
+                              ? "border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/20"
+                              : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                              <MessageSquare className="w-4 h-4" />
+                            </div>
+                            {!isAiCsDmMode && (
+                              <Check className="w-4 h-4 text-orange-600 dark:text-orange-400 stroke-[2.5]" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-gray-900 dark:text-white">
+                              Balasan Template (Standar)
+                            </p>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                              Balasan tetap berdasarkan keyword, tombol, welcome &amp; follow-up.
+                            </p>
+                          </div>
+                        </button>
+
+                        {/* Mode 2: AI CS Interaktif (Closing Tanpa Maksa) */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRuleFormData({
+                              ...ruleFormData,
+                              dmReplyMode: "AI_CS",
+                              aiCsConfig: ruleFormData.aiCsConfig || { ...DEFAULT_AI_CS_CONFIG },
+                              ...(!editingRule ? { triggerCommentType: "ALL" } : {}),
+                            });
+                            setActivePreviewTab("DM");
+                          }}
+                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                            isAiCsDmMode
+                              ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
+                              : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                              <Bot className="w-4 h-4" />
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-violet-600 text-white">
+                                BARU
+                              </span>
+                              {isAiCsDmMode && (
+                                <Check className="w-4 h-4 text-violet-600 dark:text-violet-400 stroke-[2.5]" />
+                              )}
+                            </div>
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-gray-900 dark:text-white">
+                              AI CS Interaktif
+                            </p>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                              Ngobrol natural 4 tahap (Closing Tanpa Maksa) + jeda anti-spam.
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* 3. Pilih Postingan (dengan tombol Lihat semua) */}
                   {ruleFormData.targetOtomasi === "Postingan Tertentu" && (
@@ -765,93 +856,103 @@ export function InstagramRuleStudioModal({
                         </div>
                       )}
 
-                      {/* 4. Trigger Komentar / Pemicu Pesan (Komponen Terpusat Global) */}
-                      {!isStoryMentionTarget && !isLiveTarget && (
-                        <TriggerKeywordBuilder
-                          mode={isDmTarget ? "DM" : isStoryTarget ? "STORY" : "COMMENT"}
-                          triggerCommentType={ruleFormData.triggerCommentType}
-                          keywords={ruleFormData.keywords}
-                          keywordRule={ruleFormData.keywordRule}
-                          onChange={(nextVal) =>
-                            setRuleFormData({
-                              ...ruleFormData,
-                              ...nextVal,
-                            })
-                          }
-                          onFocusSection={() =>
-                            setActivePreviewTab(isDmTarget ? "DM" : "COMMENT")
-                          }
+                      {/* 4B. KONFIGURASI AI CS INTERAKTIF (Khusus Pesan Instagram mode AI_CS) */}
+                      {isAiCsDmMode ? (
+                        <AiCsDmConfigSection
+                          ruleFormData={ruleFormData}
+                          setRuleFormData={setRuleFormData}
                         />
-                      )}
+                      ) : (
+                        <>
+                          {/* 4. Trigger Komentar / Pemicu Pesan (Komponen Terpusat Global) */}
+                          {!isStoryMentionTarget && !isLiveTarget && (
+                            <TriggerKeywordBuilder
+                              mode={isDmTarget ? "DM" : isStoryTarget ? "STORY" : "COMMENT"}
+                              triggerCommentType={ruleFormData.triggerCommentType}
+                              keywords={ruleFormData.keywords}
+                              keywordRule={ruleFormData.keywordRule}
+                              onChange={(nextVal) =>
+                                setRuleFormData({
+                                  ...ruleFormData,
+                                  ...nextVal,
+                                })
+                              }
+                              onFocusSection={() =>
+                                setActivePreviewTab(isDmTarget ? "DM" : "COMMENT")
+                              }
+                            />
+                          )}
 
-                      {/* Balas Reaksi Card (Hanya untuk Semua Story & Story Tertentu) */}
-                      {isStoryTarget && !isStoryMentionTarget && (
-                        <div className="p-3.5 rounded-xl border border-gray-200/80 dark:border-[#2C3246] bg-white dark:bg-[#141B31] flex items-center justify-between gap-3 animate-in fade-in duration-200">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-bold text-gray-900 dark:text-white">Balas Reaksi</span>
-                              <span className="text-sm">❤️</span>
+                          {/* Balas Reaksi Card (Hanya untuk Semua Story & Story Tertentu) */}
+                          {isStoryTarget && !isStoryMentionTarget && (
+                            <div className="p-3.5 rounded-xl border border-gray-200/80 dark:border-[#2C3246] bg-white dark:bg-[#141B31] flex items-center justify-between gap-3 animate-in fade-in duration-200">
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-bold text-gray-900 dark:text-white">Balas Reaksi</span>
+                                  <span className="text-sm">❤️</span>
+                                </div>
+                                <p className="text-[11px] text-gray-500">Balas ❤️ pada balasan story Anda</p>
+                              </div>
+                              <Switch
+                                size="sm"
+                                checked={Boolean(ruleFormData.replyHeartReaction)}
+                                onChange={(nextVal) => setRuleFormData({ ...ruleFormData, replyHeartReaction: nextVal })}
+                              />
                             </div>
-                            <p className="text-[11px] text-gray-500">Balas ❤️ pada balasan story Anda</p>
-                          </div>
-                          <Switch
-                            size="sm"
-                            checked={Boolean(ruleFormData.replyHeartReaction)}
-                            onChange={(nextVal) => setRuleFormData({ ...ruleFormData, replyHeartReaction: nextVal })}
-                          />
-                        </div>
-                      )}
+                          )}
 
-                      {/* 5. Pesan yang Dikirim Setelah Komentar (Disembunyikan untuk Live Instagram karena menggunakan Konten *) */}
-                      {!isLiveTarget && (
-                        <div
-                          onClick={() => setActivePreviewTab("DM")}
-                          className="space-y-4 pt-4 border-t border-gray-200 dark:border-[#2C3246]"
-                        >
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                              Pesan yang Dikirim Setelah Komentar
-                            </h3>
-                          </div>
+                          {/* 5. Pesan yang Dikirim Setelah Komentar (Disembunyikan untuk Live Instagram karena menggunakan Konten *) */}
+                          {!isLiveTarget && (
+                            <div
+                              onClick={() => setActivePreviewTab("DM")}
+                              className="space-y-4 pt-4 border-t border-gray-200 dark:border-[#2C3246]"
+                            >
+                              <div className="flex items-center justify-between">
+                                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                                  {isDmTarget ? "Pesan Balasan DM" : "Pesan yang Dikirim Setelah Komentar"}
+                                </h3>
+                              </div>
 
-                          <MessagePayloadBuilder
-                            value={{
-                              messageType: ruleFormData.messageType,
-                              message: ruleFormData.dmMessage,
-                              buttons: ruleFormData.buttons,
-                              quickReplies: ruleFormData.quickReplies,
-                              carouselSlides: ruleFormData.carouselSlides,
-                            }}
-                            onChange={(nextVal) =>
-                              setRuleFormData({
-                                ...ruleFormData,
-                                messageType: nextVal.messageType,
-                                dmMessage: nextVal.message,
-                                buttons: nextVal.buttons,
-                                quickReplies: nextVal.quickReplies,
-                                carouselSlides: nextVal.carouselSlides,
-                              })
-                            }
-                            onFocusPreviewDm={() => setActivePreviewTab("DM")}
-                            onSelectSimulatedButton={(btnId) => setSimulatedButtonId(btnId)}
-                            onSelectSimulatedQr={(qrId) => setSimulatedLiveQrId(qrId)}
+                              <MessagePayloadBuilder
+                                value={{
+                                  messageType: ruleFormData.messageType,
+                                  message: ruleFormData.dmMessage,
+                                  buttons: ruleFormData.buttons,
+                                  quickReplies: ruleFormData.quickReplies,
+                                  carouselSlides: ruleFormData.carouselSlides,
+                                }}
+                                onChange={(nextVal) =>
+                                  setRuleFormData({
+                                    ...ruleFormData,
+                                    messageType: nextVal.messageType,
+                                    dmMessage: nextVal.message,
+                                    buttons: nextVal.buttons,
+                                    quickReplies: nextVal.quickReplies,
+                                    carouselSlides: nextVal.carouselSlides,
+                                  })
+                                }
+                                onFocusPreviewDm={() => setActivePreviewTab("DM")}
+                                onSelectSimulatedButton={(btnId) => setSimulatedButtonId(btnId)}
+                                onSelectSimulatedQr={(qrId) => setSimulatedLiveQrId(qrId)}
+                                defaultSlideImage={selectedPost?.image || feedPosts[0]?.image || ""}
+                              />
+                            </div>
+                          )}
+
+                          {/* 6. Fitur Tambahan (6 Switch Cards) */}
+                          <AdditionalFeaturesBuilder
+                            ruleFormData={ruleFormData}
+                            setRuleFormData={setRuleFormData}
+                            isStoryTarget={isStoryTarget}
+                            isLiveTarget={isLiveTarget}
+                            isDmTarget={isDmTarget}
+                            setActivePreviewTab={setActivePreviewTab}
+                            setSimulatedFollowStep={setSimulatedFollowStep}
+                            showToast={showToast}
                             defaultSlideImage={selectedPost?.image || feedPosts[0]?.image || ""}
                           />
-                        </div>
+                        </>
                       )}
-
-                      {/* 6. Fitur Tambahan (6 Switch Cards) */}
-                      <AdditionalFeaturesBuilder
-                        ruleFormData={ruleFormData}
-                        setRuleFormData={setRuleFormData}
-                        isStoryTarget={isStoryTarget}
-                        isLiveTarget={isLiveTarget}
-                        isDmTarget={isDmTarget}
-                        setActivePreviewTab={setActivePreviewTab}
-                        setSimulatedFollowStep={setSimulatedFollowStep}
-                        showToast={showToast}
-                        defaultSlideImage={selectedPost?.image || feedPosts[0]?.image || ""}
-                      />
                     </div>
                   )}
                 </form>

@@ -20,11 +20,11 @@ export default async function FlowBuilderPage({
   }
 
   const agentId = typeof resolvedParams.agentId === "string" ? resolvedParams.agentId : undefined;
-  const ruleId = typeof resolvedParams.ruleId === "string" ? resolvedParams.ruleId : undefined;
 
+  // Visual Flow Builder temporarily disabled — redirect cleanly to Basic Studio workspace
   const targetUrl = `/ruang-automation?platform=instagram${
     agentId ? `&agentId=${encodeURIComponent(agentId)}` : ""
-  }&mode=flow${ruleId ? `&ruleId=${encodeURIComponent(ruleId)}` : ""}`;
+  }`;
   
   redirect(targetUrl);
 }
