@@ -19,6 +19,7 @@ import {
   buildSendingLockMarker,
   getRandomDelayMs,
   isBotOwnedEchoEvent,
+  isPostLinkClosingAck,
   normalizeAiCsConfig,
   stripSendingLockMarkers,
 } from "@/lib/ai/instagramAiCsTypes";
@@ -62,8 +63,6 @@ interface ParsedRuleConfig {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const SHORT_CLOSING_ACK_REGEX =
-  /^(ok|oke|okay|okey|siap|sip|sipp|makasih|makasi|terima\s*kasih|thanks|thx|tq|sama-sama|noted|baik|iya\s*makasih|oke\s*makasih|siap\s*makasih|🙏+|👍+|👌+|😊+|🙌+|❤️+)[.!?\s]*$/i;
 
 // In-memory short-lived guards to prevent Meta echo race conditions when bot sends DMs
 const recentBotMessageIds = new Map<string, number>();
@@ -283,10 +282,12 @@ export async function tryContinueActiveAiCsConversation(params: {
     return true;
   }
 
-  // If user politely declined earlier and sends a short acknowledgment ("oke makasih"), don't loop
+  // If conversation is already in PAUSED_POLITE (e.g. post-link thank-you already sent or polite decline)
+  // and user sends another short closing acknowledgment ("Oke kak siap", "Makasih ya kak", "🙏"),
+  // silently skip replying so we never loop "Terima kasih kembali" twice!
   if (
     existingConv.funnelStage === "PAUSED_POLITE" &&
-    SHORT_CLOSING_ACK_REGEX.test(msgText.trim())
+    isPostLinkClosingAck(msgText)
   ) {
     console.log(
       `🤐 [AI CS DM] Ignoring closing acknowledgment after PAUSED_POLITE from sender ${senderId}.`

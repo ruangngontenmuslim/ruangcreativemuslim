@@ -8,11 +8,15 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  buildAmbiguityClarificationReply,
   buildHandoverReply,
   buildPostLinkThankYouReply,
+  computeLastHistoryGapMinutes,
   detectSensitiveHandoverTrigger,
+  isAmbiguousHowToQuestion,
   isPhantomLinkPointerBubble,
   isPostLinkClosingAck,
+  isSimpleLeadOpener,
   normalizeAiCsConfig,
   pickSpunStep1Suggestions,
   resolveAiCsTemplateVars,
@@ -60,8 +64,9 @@ const VALID_STAGES: AiCsFunnelStage[] = [
 ];
 
 // Detects when the user explicitly requests the checkout/product link right away
+// (intentionally excludes bare 1-word "link" / "linknya" so casual leads enter Step 1 TANYA first)
 const EXPLICIT_FAST_TRACK_REGEX =
-  /\b(kirim\s*link|minta\s*link|share\s*link|bagi\s*link|mana\s*link|linknya|link\s*beli|link\s*akses|link\s*order|link\s*checkout|langsung\s*checkout|mau\s*checkout|mau\s*beli\s*sekarang|cara\s*beli|cara\s*order|cara\s*bayar|mau\s*order|langsung\s*link)\b/i;
+  /\b(langsung\s*(kirim\s*)?link|kirim\s*link|minta\s*link|share\s*link|bagi\s*link|mana\s*link|link\s*(beli|akses|order|checkout|pembelian)|langsung\s*checkout|mau\s*checkout|mau\s*beli\s*sekarang|cara\s*(beli|order|bayar|checkout)|mau\s*order\s*sekarang)\b/i;
 
 // Detects when the user explicitly asks to resend a previously sent link
 const EXPLICIT_RESEND_LINK_REGEX =
@@ -107,7 +112,8 @@ function buildSystemPrompt(
   currentStage: AiCsFunnelStage,
   linkSentCount: number,
   senderUsername?: string,
-  senderFirstName?: string
+  senderFirstName?: string,
+  historyGapMinutes: number = 0
 ): string {
   const templateVars = {
     firstName: senderFirstName,
@@ -167,17 +173,27 @@ ${identityLine}
 - Manfaat / Solusi Utama: ${productSolution}
 - Info Harga / Paket: ${productPriceInfo}
 - FAQ / Pertanyaan Umum: ${productFaq}
+- Status Link Akses / Checkout: ${config.productUrl.trim() ? "SUDAH TERSEDIA di sistem (otomatis ditempelkan sistem saat shouldSendLink: true — DILARANG PERNAH bilang 'cek link ke admin dulu' atau memicu HANDOVER_ADMIN hanya karena user menyebut/menanyakan kata 'link'!)" : "Belum diisi."}
 ${productBoundaries ? `- Batasan / Yang TIDAK Termasuk (WAJIB DIPATUHI): ${productBoundaries}` : ""}
 ${resolvedExtraInstructions ? `- Instruksi Tambahan Pemilik Akun: ${resolvedExtraInstructions}` : ""}
 
 ## ATURAN ANTI-HALUSINASI WAJIB (SANGAT KETAT)
 1. Kamu HANYA BOLEH menyampaikan fakta, harga, bonus, durasi, metode bayar, dan fitur yang TERTULIS secara eksplisit pada bagian "PENGETAHUAN PRODUK" di atas.
 2. DILARANG KERAS mengarang, menebak, atau mengiyakan fitur, garansi, cicilan, sertifikat, grup komunitas, diskon tambahan, tenggat waktu, atau angka hasil yang TIDAK tertulis di atas.
-3. Jika user menanyakan hal di luar "PENGETAHUAN PRODUK" yang tidak kamu ketahui jawabannya secara pasti:
+3. DILARANG KERAS mengarang langkah pembayaran/checkout manual seperti "masukin nominal manual", "transfer ke rekening admin", atau "kirim bukti transfer ke WA admin" KECUALI tertulis persis di Info Produk! Jika user bertanya cara beli/akses dan kamu siap mengarahkan checkout, cukup sampaikan singkat sesuai fakta (klik link akses, ikuti petunjuk di halaman checkout, pembayaran otomatis terverifikasi).
+4. Jika user menanyakan hal spesifik di luar "PENGETAHUAN PRODUK" yang tidak kamu ketahui jawabannya secara pasti:
    - JANGAN menebak atau bilang "iya/ada/bisa".
-   - Jawab jujur, hangat, dan singkat: misal "Untuk pastinya soal itu biar gak salah info, aku cek dulu ke admin ya kak 🙏" lalu set "shouldHandoverAdmin": true dan "nextStage": "HANDOVER_ADMIN" (atau arahkan cek detail resmi bila relevan tanpa mengarang).
-4. Jika user mengeluh kendala pembayaran, sudah transfer belum masuk, minta refund, komplain, atau minta bicara ke admin asli:
+   - Jawab jujur, hangat, dan singkat: misal "Untuk pastinya soal itu biar gak salah info, aku cek dulu ke admin ya kak 🙏" lalu set "shouldHandoverAdmin": true dan "nextStage": "HANDOVER_ADMIN".
+   - CATATAN: Kata singkat pembuka seperti "Link", "Mau", "Info", "Cara", "Harga" BUKAN alasan HANDOVER_ADMIN! Itu adalah calon pembeli normal yang harus dilayani lewat alur Step 1–4.
+5. Jika user mengeluh kendala pembayaran, sudah transfer belum masuk, minta refund, komplain, atau minta bicara ke admin asli:
    - JANGAN lanjut jualan. Balas sangat ramah & tenang bahwa pesan diteruskan ke admin utama, lalu set "nextStage": "HANDOVER_ADMIN", "shouldHandoverAdmin": true, "shouldSendLink": false.
+
+## ATURAN KLARIFIKASI PERTANYAAN AMBIGU (MULTI-MAKNA)
+- Jika user bertanya kalimat umum yang punya banyak makna seperti "gimana caranya?", "caranya gimana?", "boleh tau caranya?", "maksudnya gimana?" TANPA menyebut kata "cara bayar / cara beli / cara transfer":
+  * JANGAN langsung berasumsi user menanyakan cara transfer/bayar dan JANGAN langsung menjelaskan langkah pembayaran!
+  * Pahami bahwa audiens sering kali maksudnya bertanya *cara mulai ngonten faceless / cara menghasilkan cuan dari produk digital*, bukan langsung cara bayar.
+  * Ajukan 1 pertanyaan klarifikasi ringan & ramah terlebih dulu, contoh: "Biar gak salah tangkap nih kak, maksudnya gimana cara mulai ngonten faceless dari nol biar bisa cuan, atau cara akses paketnya?"
+${historyGapMinutes >= 30 ? `- CATATAN JEDA WAKTU: Pesan sebelumnya terjadi ${historyGapMinutes} menit yang lalu. Jangan langsung menganggap pesan terbaru yang singkat/ambigu masih melanjutkan pembahasan checkout lama — klarifikasi dulu maksud user saat ini dengan santai!` : ""}
 
 ## ALUR PERCAKAPAN 4 TAHAP (STATE MACHINE)
 Status tahap saat ini: **${currentStage}**
@@ -189,11 +205,11 @@ Ikuti alur ini secara berurutan dan natural:
 1. **TANYA** (Step 1 — Tanya dengan Santai):
    - Tujuan: tahu kebutuhan/konteks mereka dan bikin obrolan cair.
    - Ajukan HANYA 1 pertanyaan ringan dan relevan (jangan interogasi banyak pertanyaan sekaligus!).
-   - Jika pesan pertama user murni hanya salam singkat (misal "Assalamualaikum", "Halo kak", "Pagi") tanpa menyebut topik/kendala apa pun, balas salamnya dengan hangat lalu ajukan 1 pertanyaan singkat & ringan saja (jangan langsung menyodorkan 3 daftar kendala panjang sekaligus).
+   - Jika pesan pertama user hanya kata/salam singkat seperti "Link", "Mau", "Info", "Assalamualaikum", "Halo kak" tanpa penjelasan kendala: WAJIB masuk Step 1 (TANYA dengan santai) — JANGAN langsung kirim link, JANGAN langsung jualan cara bayar, dan JANGAN pernah HANDOVER_ADMIN!
+   - Jika pesan pertama user murni hanya salam singkat ("Assalamualaikum", "Halo kak", "Pagi"), balas salamnya dengan hangat lalu ajukan 1 pertanyaan singkat & ringan saja (jangan langsung menyodorkan 3 daftar kendala panjang sekaligus).
    - ${step1Section}
    - Gunakan variasi pertanyaan di atas secara luwes agar tiap audiens mendapat sapaan & pertanyaan yang segar, tidak terasa template.
    - DILARANG langsung kirim link, DILARANG promo agresif, DILARANG langsung dorong beli.
-   - Jika user baru menyapa ("mau kak", "gimana caranya", "info dong", "halo"), tetap di tahap TANYA (atau naik ke VALIDASI jika user sudah langsung curhat masalahnya secara jelas).
 
 2. **VALIDASI** (Step 2 — Validasi Masalah Mereka):
    - Setelah user menjawab konteks/kendalanya, VALIDASI dulu perasaannya biar mereka merasa dipahami dan tidak sendirian.
@@ -313,6 +329,7 @@ function applyGuardrails(params: {
   userMessage: string;
   senderUsername?: string;
   senderFirstName?: string;
+  historyGapMinutes?: number;
 }): {
   replies: string[];
   nextStage: AiCsFunnelStage;
@@ -329,11 +346,15 @@ function applyGuardrails(params: {
     userMessage,
     senderUsername,
     senderFirstName,
+    historyGapMinutes = 0,
   } = params;
   const templateVars = { firstName: senderFirstName, username: senderUsername };
   const trimmedUserMsg = (userMessage || "").trim();
 
-  const isExplicitFastTrack = EXPLICIT_FAST_TRACK_REGEX.test(trimmedUserMsg);
+  const simpleOpener = isSimpleLeadOpener(trimmedUserMsg);
+  const ambiguousHowTo = isAmbiguousHowToQuestion(trimmedUserMsg);
+  const isExplicitFastTrack =
+    !simpleOpener && EXPLICIT_FAST_TRACK_REGEX.test(trimmedUserMsg);
   const isExplicitResend = EXPLICIT_RESEND_LINK_REGEX.test(trimmedUserMsg);
   const isPoliteDecline = POLITE_DECLINE_REGEX.test(trimmedUserMsg);
 
@@ -346,14 +367,23 @@ function applyGuardrails(params: {
   const modelWantedLink = Boolean(parsed.shouldSendLink);
   let shouldSendLink = modelWantedLink;
   let shouldPausePolite = Boolean(parsed.shouldPausePolite);
-  const shouldHandoverAdmin =
+  let shouldHandoverAdmin =
     Boolean(parsed.shouldHandoverAdmin) || nextStage === "HANDOVER_ADMIN";
   const reason =
     typeof parsed.reason === "string" && parsed.reason.trim()
       ? parsed.reason.trim()
       : "Respon mengikuti alur 4 tahap Closing Tanpa Maksa.";
 
-  // Guardrail 0: If admin handover triggered, never send promotional link
+  // Guardrail 0A: Block false-positive HANDOVER_ADMIN on simple lead openers ("Link", "Mau", "Info")
+  // or ambiguous how-to questions ("Boleh tau kak gimana caranya?")
+  let blockedFalseHandover = false;
+  if (shouldHandoverAdmin && (simpleOpener || ambiguousHowTo)) {
+    shouldHandoverAdmin = false;
+    blockedFalseHandover = true;
+    nextStage = "TANYA";
+  }
+
+  // Guardrail 0B: If genuine admin handover triggered, never send promotional link
   if (shouldHandoverAdmin) {
     shouldSendLink = false;
     shouldPausePolite = false;
@@ -427,6 +457,55 @@ function applyGuardrails(params: {
     rawReplies = rawReplies.filter((r) => !isPhantomLinkPointerBubble(r));
   }
 
+  // Guardrail 7: If false HANDOVER_ADMIN was blocked OR user sent a simple opener ("Link"), discard
+  // "cek dulu ke admin" replies so the user cleanly gets Step 1 TANYA!
+  if (blockedFalseHandover || simpleOpener) {
+    rawReplies = rawReplies.filter(
+      (r) => !/\b(cek\s+dulu\s+ke\s+admin|tanyakan\s+ke\s+admin|teruskan\s+ke\s+admin|konfirmasi\s+ke\s+admin)\b/i.test(r)
+    );
+  }
+
+  // Guardrail 8: Prevent jumping straight into payment/transfer instructions on an ambiguous
+  // "gimana caranya?" question (especially at TANYA or after a >=30 min chat gap),
+  // AND block hallucinated manual transfer steps ("masukin nominal ... kirim bukti WA admin")!
+  const manualTransferPattern =
+    /\b(masukin\s+nominal|masukkan\s+nominal|input\s+nominal|ketik\s+nominal|kirim\s+bukti\s+(transfer|pembayaran|bayar)?\s*(lewat|ke|via)\s+(wa|whatsapp))\b/i;
+  const containsHallucinatedManualTransfer = rawReplies.some((r) =>
+    manualTransferPattern.test(r)
+  );
+  const jumpedIntoPaymentOnAmbiguous =
+    ambiguousHowTo &&
+    (currentStage === "TANYA" || historyGapMinutes >= 30 || linkSentCount >= 1) &&
+    rawReplies.some((r) =>
+      /\b(cara\s+(belinya|beli|bayarnya|bayar|checkout|daftarnya|daftar)|metode\s+pembayaran|pilih\s+metode|pembayarannya|konfirmasi\s+pembayaran|qris|transfer\s+bank|e-wallet)\b/i.test(
+        r
+      )
+    );
+
+  if (jumpedIntoPaymentOnAmbiguous || (ambiguousHowTo && containsHallucinatedManualTransfer)) {
+    shouldSendLink = false;
+    nextStage = currentStage === "CLOSING" ? "REKOMENDASI" : "TANYA";
+    rawReplies = [
+      buildAmbiguityClarificationReply(
+        config.toneStyle,
+        config.productName,
+        templateVars
+      ),
+    ];
+  } else if (containsHallucinatedManualTransfer) {
+    rawReplies = rawReplies
+      .map((r) =>
+        r
+          .replace(
+            /(?:[^.!?]|\.(?=\d))*\b(masukin\s+nominal|masukkan\s+nominal|input\s+nominal|ketik\s+nominal|kirim\s+bukti\s+(transfer|pembayaran|bayar)?\s*(lewat|ke|via)\s+(wa|whatsapp))(?:[^.!?]|\.(?=\d))*(?:[.!?](?!\d))?/gi,
+            ""
+          )
+          .replace(/\s{2,}/g, " ")
+          .trim()
+      )
+      .filter(Boolean);
+  }
+
   // Limit to max 2 bubbles and Meta safe length (550 chars per bubble)
   let replies = rawReplies.slice(0, 2).map((r) => (r.length > 550 ? `${r.slice(0, 547)}...` : r));
 
@@ -442,7 +521,15 @@ function applyGuardrails(params: {
           ? "Siap, ini detail aksesnya ya, tinggal klik tombol di bawah 👇"
           : "Siap kak, ini detail aksesnya ya, silakan klik tombol di bawah 👇",
       ];
-    } else if (linkSentCount >= 1) {
+    } else if (ambiguousHowTo) {
+      replies = [
+        buildAmbiguityClarificationReply(
+          config.toneStyle,
+          config.productName,
+          templateVars
+        ),
+      ];
+    } else if (linkSentCount >= 1 && !simpleOpener) {
       replies = [buildPostLinkThankYouReply(config.toneStyle, templateVars)];
     } else if (shouldPausePolite) {
       replies = [
@@ -533,12 +620,14 @@ export async function generateAiCsReply(
     );
   }
 
+  const historyGapMinutes = computeLastHistoryGapMinutes(input.history);
   const systemPrompt = buildSystemPrompt(
     config,
     currentStage,
     linkSentCount,
     input.senderUsername,
-    input.senderFirstName
+    input.senderFirstName,
+    historyGapMinutes
   );
 
   // Build native multi-turn conversation messages (keep up to last 14 messages for speed & clarity)
@@ -589,6 +678,7 @@ export async function generateAiCsReply(
         userMessage,
         senderUsername: input.senderUsername,
         senderFirstName: input.senderFirstName,
+        historyGapMinutes,
       });
 
       return {

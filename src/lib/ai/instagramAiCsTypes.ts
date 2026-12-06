@@ -509,7 +509,7 @@ const POST_LINK_ACK_KEYWORDS_REGEX =
   /\b(makasih|makasi|terima\s*kasih|trims|thanks|thank\s*you|thx|tq|oke|ok|okay|okey|siap|sip|sipp|baik|mantap|keren|alhamdulillah|noted|jazakallah|syukron)\b/i;
 
 const QUESTION_OR_FOLLOWUP_INTENT_REGEX =
-  /[?]|\b(berapa|gimana|bagaimana|kapan|dimana|di\s*mana|apa\s+itu|apakah|bisa\s+gak|bisa\s+nggak|bisa\s+tidak|link|kirim\s*ulang|mana\s*link|add[\s-]*on|addon|bayar|transfer|checkout|cara|daftar|beli|cicil|refund|garansi|error|gagal|kendala|tanya|nanya)\b/i;
+  /[?]|\b(berapa|gimana|gmn|bagaimana|bgm|kapan|dimana|di\s*mana|apa\s+(itu|aja|saja)|apakah|bisa\s+(gak|nggak|tidak)|link(nya)?|kirim\s*ulang|mana\s*link|add[\s-]*on(nya)?|addon(nya)?|bayar(nya)?|transfer(nya)?|checkout(nya)?|cara(nya)?|daftar(nya)?|beli(nya)?|cicil(an|annya)?|refund|garansi(nya)?|error|gagal|kendala(nya)?|masalah(nya)?|tanya|nanya|tapi|tetapi|namun|bingung|malu|belum\s+pernah|susah|sulit|materi(nya)?|bonus(nya)?|ebook(nya)?|video(nya)?|harga(nya)?|promo(nya)?|diskon(nya)?|gratis|berbayar|mahal|murah)\b/i;
 
 /**
  * Detects short thank-you / acknowledgment replies after the link has already been sent
@@ -633,4 +633,89 @@ export function isBotOwnedEchoEvent(params: {
   }
 
   return { isBot: false, reason: "manual_owner_reply" };
+}
+
+const SIMPLE_LEAD_OPENER_REGEX =
+  /^(ass?all?amualaikum|salam|halo|hallo|hai|hey|hi|pagi|siang|sore|malam|permisi|link|linknya|mau|info|spill|detail|harga|cara|minat|tertarik|ikut|daftar)(\s+(kak|kakak|min|admin|bro|sis|mas|mbak|mba|dong|donk|ya|nih|nya|link|linknya|info|detail|paket|produk))*[!?.,\s🙏😊🔥✨]*$/iu;
+
+const EXPLICIT_CHECKOUT_SPECIFIER_REGEX =
+  /\b(cara\s*(beli|bayar|order|checkout|daftar|transfer)|langsung\s*(checkout|beli|order|kirim\s*link)|mau\s*(checkout|beli\s*sekarang|order\s*sekarang)|link\s*(beli|checkout|order|pembelian))\b/i;
+
+/**
+ * Detects short, generic DM lead openers like "Link", "Link kak", "Mau", "Info", "Halo"
+ * that should enter Step 1 (TANYA) and NEVER trigger HANDOVER_ADMIN or premature link spam.
+ */
+export function isSimpleLeadOpener(text: string): boolean {
+  const clean = (text || "").trim();
+  if (!clean || clean.length > 48) return false;
+  if (EXPLICIT_CHECKOUT_SPECIFIER_REGEX.test(clean)) return false;
+  return SIMPLE_LEAD_OPENER_REGEX.test(clean);
+}
+
+/**
+ * Detects ambiguous "how does it work / gimana caranya?" questions that don't specify
+ * whether the user means "how to start faceless content / earn" vs "how to purchase/access".
+ */
+export function isAmbiguousHowToQuestion(text: string): boolean {
+  const clean = (text || "").trim();
+  if (!clean || clean.length > 90) return false;
+  if (EXPLICIT_CHECKOUT_SPECIFIER_REGEX.test(clean)) return false;
+  return /\b(gimana|gmn|bagaimana|bgm)\s+(sih\s+|nih\s+|kak\s+)?(caranya|cara\s*nya|mulainya|sistemnya|kerjanya)\b|\b(caranya|cara\s*nya)\s+(gimana|gmn|bagaimana|bgm)\b|\bboleh\s+tau(\s+kak)?\s+(gimana|gmn|bagaimana)\s+(caranya|cara\s*nya)\b/i.test(
+    clean
+  );
+}
+
+/**
+ * Computes elapsed minutes between the previous turn in conversation history and now.
+ * Skips trailing current-turn `user` messages appended within the last 2 minutes
+ * (covering webhook 5–35s anti-spam delay + message batching) so a resumed chat
+ * >=30 minutes later (e.g. Vanish Mode or next-hour follow-up) is detected reliably.
+ */
+export function computeLastHistoryGapMinutes(
+  history: AiCsChatMessage[],
+  nowMs: number = Date.now()
+): number {
+  if (!Array.isArray(history) || history.length === 0) return 0;
+
+  let idx = history.length - 1;
+  // Skip consecutive trailing current-turn user messages appended <= 2 minutes ago
+  while (idx >= 0 && history[idx]?.role === "user") {
+    const ts = history[idx]?.timestamp ? new Date(history[idx].timestamp as string).getTime() : 0;
+    if (!Number.isFinite(ts) || ts <= 0) {
+      idx--;
+      continue;
+    }
+    const diffMs = nowMs - ts;
+    if (diffMs >= 0 && diffMs <= 120_000) {
+      idx--;
+      continue;
+    }
+    break;
+  }
+
+  for (let i = idx; i >= 0; i--) {
+    const ts = history[i]?.timestamp ? new Date(history[i].timestamp as string).getTime() : 0;
+    if (!Number.isFinite(ts) || ts <= 0) continue;
+    const diffMs = nowMs - ts;
+    return Math.max(0, Math.floor(diffMs / 60_000));
+  }
+
+  return 0;
+}
+
+export function buildAmbiguityClarificationReply(
+  toneStyle: AiCsToneStyle,
+  productName: string,
+  opts?: { firstName?: string | null; username?: string | null }
+): string {
+  const cleanProduct = (productName || "paketnya").trim();
+  const template =
+    toneStyle === "AKRAB_LOGUE"
+      ? "{Biar gak salah tangkap|Biar nyambung} {first_name}, maksud lo gimana cara mulai ngonten faceless biar bisa cuan dari nol, atau cara akses " +
+        cleanProduct +
+        " nih?"
+      : "{Biar gak salah tangkap ya|Biar makin pas ya} kak {first_name}, maksudnya gimana cara mulai ngonten faceless dari nol biar bisa cuan, atau cara akses " +
+        cleanProduct +
+        " ya?";
+  return resolveAiCsTemplateVars(template, opts);
 }
