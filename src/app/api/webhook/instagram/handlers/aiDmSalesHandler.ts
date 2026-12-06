@@ -16,8 +16,11 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  buildSendingLockMarker,
   getRandomDelayMs,
+  isBotOwnedEchoEvent,
   normalizeAiCsConfig,
+  stripSendingLockMarkers,
 } from "@/lib/ai/instagramAiCsTypes";
 import {
   buildButtonTemplateMessage,
@@ -48,6 +51,7 @@ export interface WebhookMsgEvent {
     mid?: string;
     id?: string;
     text?: string;
+    app_id?: string | number | null;
   };
 }
 
@@ -163,7 +167,22 @@ export async function handleOwnerEchoTakeover(
     const storedBotIds: string[] = Array.isArray(existingConv.botSentMessageIds)
       ? existingConv.botSentMessageIds
       : [];
-    if (mid && storedBotIds.includes(mid)) {
+    const existingHistory = parseHistorySafe(existingConv.messagesJson);
+    const ownerText = (msgEvent.message?.text || "").trim();
+
+    // 4-Layer Cross-Instance Echo Shield (Vercel Serverless Safe):
+    // 1. Meta `app_id` check (API/bot replies carry app_id; manual IG replies do not)
+    // 2. DB `__SENDING__:<ts>` lock marker written before Meta Graph send
+    // 3. Persisted `botSentMessageIds` match
+    // 4. Recent assistant reply text match (within 90s)
+    const echoCheck = isBotOwnedEchoEvent({
+      mid,
+      appId: msgEvent.message?.app_id,
+      echoText: ownerText,
+      storedBotIds,
+      recentHistory: existingHistory,
+    });
+    if (echoCheck.isBot) {
       return;
     }
 
@@ -174,8 +193,7 @@ export async function handleOwnerEchoTakeover(
       Date.now() + aiConfig.humanTakeoverHours * 60 * 60 * 1000
     );
 
-    const ownerText = (msgEvent.message?.text || "").trim();
-    const updatedHistory = parseHistorySafe(existingConv.messagesJson);
+    const updatedHistory = [...existingHistory];
     if (ownerText) {
       updatedHistory.push({
         role: "assistant",
@@ -563,8 +581,28 @@ export async function scheduleAiCsDmReply(params: {
         });
       }
 
-      // Guard echo detector while we actively call Meta Graph API
-      botActiveSendingUntil.set(sendKey, Date.now() + 25000);
+      // Guard echo detector BOTH in-memory AND in PostgreSQL BEFORE calling Meta Graph API
+      // so any parallel Vercel Serverless instance receiving `is_echo` immediately recognizes our bot!
+      botActiveSendingUntil.set(sendKey, Date.now() + 35_000);
+      const cleanPrevBotIds = stripSendingLockMarkers(
+        Array.isArray(freshConv.botSentMessageIds) ? freshConv.botSentMessageIds : []
+      );
+      const sentMids: string[] = [];
+
+      const persistSendingState = async (ttlMs: number) => {
+        const merged = Array.from(new Set([...cleanPrevBotIds, ...sentMids])).slice(-28);
+        if (ttlMs > 0) {
+          merged.push(buildSendingLockMarker(ttlMs));
+        }
+        await prisma.instagramAiConversation
+          .update({
+            where: { id: freshConv.id },
+            data: { botSentMessageIds: merged },
+          })
+          .catch(() => {});
+      };
+
+      await persistSendingState(35_000);
 
       // Show typing indicator ("typing_on") for natural human pacing (best-effort)
       await postToMetaGraph(
@@ -577,7 +615,6 @@ export async function scheduleAiCsDmReply(params: {
       ).catch(() => {});
       await sleep(1200);
 
-      const sentMids: string[] = [];
       let allSentOk = true;
       let lastFailureReason = "";
       let linkDelivered = false;
@@ -652,6 +689,8 @@ export async function scheduleAiCsDmReply(params: {
           if (mid) {
             recordRecentBotMid(mid);
             sentMids.push(String(mid));
+            // Persist each sent message_id immediately to DB BEFORE sleeping between bubbles
+            await persistSendingState(35_000);
           }
           if (attachLinkNow) {
             linkDelivered = true;
@@ -693,6 +732,7 @@ export async function scheduleAiCsDmReply(params: {
             if (fbBody?.message_id) {
               recordRecentBotMid(fbBody.message_id);
               sentMids.push(String(fbBody.message_id));
+              await persistSendingState(15_000);
             }
           }
         }
@@ -710,8 +750,9 @@ export async function scheduleAiCsDmReply(params: {
         }
       }
 
-      // Keep a tiny 4s buffer on active-send guard for near-instant echo webhooks
-      botActiveSendingUntil.set(sendKey, Date.now() + 4000);
+      // Keep a short 5s post-send grace lock in DB + memory for any late-arriving Meta echo,
+      // while allowing real manual owner replies (>5s later) to trigger Human Takeover cleanly
+      botActiveSendingUntil.set(sendKey, Date.now() + 5000);
 
       // Persist updated conversation history, botSentMessageIds, stage, and counters
       const updatedHistory: AiCsChatMessage[] = [...freshHistory];
@@ -727,10 +768,10 @@ export async function scheduleAiCsDmReply(params: {
         }
       }
 
-      const prevBotIds: string[] = Array.isArray(freshConv.botSentMessageIds)
-        ? freshConv.botSentMessageIds
-        : [];
-      const mergedBotIds = Array.from(new Set([...prevBotIds, ...sentMids])).slice(-30);
+      const mergedBotIds = [
+        ...Array.from(new Set([...cleanPrevBotIds, ...sentMids])).slice(-28),
+        buildSendingLockMarker(5000),
+      ];
 
       const isHandoverTriggered =
         allSentOk &&

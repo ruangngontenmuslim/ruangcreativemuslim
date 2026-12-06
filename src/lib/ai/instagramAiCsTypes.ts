@@ -551,3 +551,86 @@ export function isPhantomLinkPointerBubble(text: string): boolean {
     ) && !/https?:\/\//i.test(clean)
   );
 }
+
+export const AI_CS_SENDING_MARKER_PREFIX = "__SENDING__:";
+
+export function buildSendingLockMarker(ttlMs: number, nowMs: number = Date.now()): string {
+  return `${AI_CS_SENDING_MARKER_PREFIX}${nowMs + ttlMs}`;
+}
+
+export function stripSendingLockMarkers(storedIds: string[]): string[] {
+  if (!Array.isArray(storedIds)) return [];
+  return storedIds.filter(
+    (id) => typeof id === "string" && !id.startsWith(AI_CS_SENDING_MARKER_PREFIX)
+  );
+}
+
+export function hasActiveSendingLockMarker(
+  storedIds: string[],
+  nowMs: number = Date.now()
+): boolean {
+  if (!Array.isArray(storedIds)) return false;
+  for (const entry of storedIds) {
+    if (typeof entry === "string" && entry.startsWith(AI_CS_SENDING_MARKER_PREFIX)) {
+      const expiresAt = Number(entry.slice(AI_CS_SENDING_MARKER_PREFIX.length));
+      if (Number.isFinite(expiresAt) && expiresAt > nowMs) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 4-layer cross-instance echo classifier used across Vercel serverless instances
+ * to prevent false-positive Human Takeover when Meta reflects our bot's own messages.
+ */
+export function isBotOwnedEchoEvent(params: {
+  mid?: string | null;
+  appId?: string | number | null;
+  echoText?: string | null;
+  storedBotIds: string[];
+  recentHistory: AiCsChatMessage[];
+  nowMs?: number;
+}): { isBot: boolean; reason: string } {
+  const nowMs = params.nowMs ?? Date.now();
+  const mid = (params.mid || "").trim();
+  const echoText = (params.echoText || "").trim();
+
+  // Layer 1: Meta includes `message.app_id` on API/bot-sent messages; manual IG app messages omit it
+  if (params.appId !== undefined && params.appId !== null && String(params.appId).trim() !== "") {
+    return { isBot: true, reason: "meta_app_id" };
+  }
+
+  // Layer 2: Cross-instance DB sending lock marker written BEFORE calling Meta Graph API
+  if (hasActiveSendingLockMarker(params.storedBotIds, nowMs)) {
+    return { isBot: true, reason: "db_sending_lock" };
+  }
+
+  // Layer 3: Exact message_id already persisted in botSentMessageIds
+  if (mid && params.storedBotIds.includes(mid)) {
+    return { isBot: true, reason: "stored_mid" };
+  }
+
+  // Layer 4: Echo text matches one of the bot's own assistant replies within the last 90 seconds
+  if (echoText && Array.isArray(params.recentHistory)) {
+    const normalizedEcho = echoText.replace(/\s+/g, " ").trim();
+    const recentAssistantMsgs = params.recentHistory
+      .filter((m) => m.role === "assistant" && typeof m.text === "string" && m.text.trim())
+      .slice(-6);
+
+    for (const msg of recentAssistantMsgs) {
+      const tsMs = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+      if (tsMs > 0 && nowMs - tsMs > 90_000) continue;
+      const normalizedBot = msg.text.replace(/\s+/g, " ").trim();
+      if (
+        normalizedEcho === normalizedBot ||
+        (normalizedBot.length >= 12 && normalizedEcho.startsWith(normalizedBot))
+      ) {
+        return { isBot: true, reason: "recent_bot_text_match" };
+      }
+    }
+  }
+
+  return { isBot: false, reason: "manual_owner_reply" };
+}
