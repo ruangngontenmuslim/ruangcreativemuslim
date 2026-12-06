@@ -50,6 +50,10 @@ export async function POST(req: Request) {
     const linkSentCount = Number(body.linkSentCount) || 0;
     const senderUsername =
       typeof body.senderUsername === "string" ? body.senderUsername : "calon_pembeli";
+    const senderFirstName =
+      typeof body.senderFirstName === "string" && body.senderFirstName.trim()
+        ? body.senderFirstName.trim()
+        : "Kak Harits";
 
     // Hybrid Groq API key lookup: user's personal Groq key first, fallback to system Groq key
     const dbUser = await prisma.user.findUnique({
@@ -64,6 +68,7 @@ export async function POST(req: Request) {
       linkSentCount,
       userMessage,
       senderUsername,
+      senderFirstName,
       userGroqApiKey: dbUser?.groqApiKey || null,
     });
 
@@ -73,6 +78,7 @@ export async function POST(req: Request) {
       nextStage: result.nextStage,
       shouldSendLink: result.shouldSendLink,
       shouldPausePolite: result.shouldPausePolite,
+      shouldHandoverAdmin: result.shouldHandoverAdmin,
       reason: result.reason,
       modelUsed: result.modelUsed,
       latencyMs: result.latencyMs,

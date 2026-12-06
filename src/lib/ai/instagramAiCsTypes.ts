@@ -16,7 +16,8 @@ export type AiCsFunnelStage =
   | "VALIDASI"
   | "REKOMENDASI"
   | "CLOSING"
-  | "PAUSED_POLITE";
+  | "PAUSED_POLITE"
+  | "HANDOVER_ADMIN";
 
 export type DmReplyMode = "TEMPLATE" | "AI_CS";
 
@@ -36,6 +37,7 @@ export interface AiCsConfig {
   productSolution: string;
   productPriceInfo: string;
   productFaq: string;
+  productBoundaries: string;
   productUrl: string;
   buttonLabel: string;
   step1Questions: string;
@@ -155,6 +157,11 @@ export const AI_CS_STAGE_META: Record<
     label: "Jeda Ramah",
     colorClass: "bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30",
   },
+  HANDOVER_ADMIN: {
+    step: "Admin",
+    label: "Eskalasi Admin",
+    colorClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+  },
 };
 
 export const DEFAULT_AI_CS_CONFIG: AiCsConfig = {
@@ -168,6 +175,8 @@ export const DEFAULT_AI_CS_CONFIG: AiCsConfig = {
     "Akses sekali bayar (lifetime), tanpa biaya langganan bulanan. Detail paket & bonus lengkap ada di halaman aksesnya.",
   productFaq:
     "Bisa dipakai lewat HP maupun laptop, cocok untuk pemula & konten faceless, sudah dilengkapi video panduan praktis.",
+  productBoundaries:
+    "Tidak ada sistem cicilan, tidak ada refund (karena produk digital langsung terbuka penuh), tidak menjanjikan hasil instan atau garansi pasti viral/kaya.",
   productUrl: "https://ruangcreativemuslim.com",
   buttonLabel: "Lihat Detail & Akses",
   step1Questions:
@@ -237,6 +246,10 @@ export function normalizeAiCsConfig(raw?: Partial<AiCsConfig> | null): AiCsConfi
       typeof input.productFaq === "string"
         ? input.productFaq
         : DEFAULT_AI_CS_CONFIG.productFaq,
+    productBoundaries:
+      typeof input.productBoundaries === "string"
+        ? input.productBoundaries
+        : "",
     productUrl:
       typeof input.productUrl === "string"
         ? input.productUrl
@@ -278,4 +291,160 @@ export function getRandomDelayMs(delayRange: AiCsDelayRange): number {
   const minMs = option.minSec * 1000;
   const maxMs = option.maxSec * 1000;
   return Math.floor(minMs + Math.random() * (maxMs - minMs + 1));
+}
+
+/**
+ * Resolves Spintax expressions like `{Halo|Hai|Assalamualaikum}` (including nested groups).
+ * Requires at least one `|` separator inside `{...}` so non-spintax braces are never corrupted.
+ */
+export function parseAiCsSpintax(text: string): string {
+  if (!text || typeof text !== "string") return "";
+  let result = text;
+  const spintaxPattern = /\{([^{}|]+\|[^{}]+)\}/g;
+  let guard = 0;
+  while (spintaxPattern.test(result) && guard < 10) {
+    spintaxPattern.lastIndex = 0;
+    result = result.replace(spintaxPattern, (_match, group: string) => {
+      const options = group
+        .split("|")
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0);
+      if (options.length === 0) return "";
+      return options[Math.floor(Math.random() * options.length)];
+    });
+    guard += 1;
+  }
+  return result;
+}
+
+/**
+ * Resolves dynamic IG variables (`{first_name}`, `@{username}`, `{username}`, `{full_name}`)
+ * and Spintax `{opsi1|opsi2|opsi3}` cleanly while preserving line breaks.
+ */
+export function resolveAiCsTemplateVars(
+  text: string,
+  opts?: { firstName?: string | null; username?: string | null }
+): string {
+  if (!text || typeof text !== "string") return "";
+
+  const rawUsername = (opts?.username || "").trim().replace(/^@+/, "");
+  const cleanUsername = rawUsername ? `@${rawUsername}` : "kak";
+  const rawFullName = (opts?.firstName || "").trim();
+  const cleanFullName = rawFullName || rawUsername || "Kak";
+  const firstWord = cleanFullName.split(/\s+/)[0]?.trim() || "Kak";
+  const cleanFirstName = firstWord.replace(/^@+/, "") || "Kak";
+
+  let resolved = text
+    .replace(/@\{username\}/gi, cleanUsername)
+    .replace(/\{username\}/gi, cleanUsername)
+    .replace(/\[Nama Pengguna\]/gi, cleanUsername)
+    .replace(/\{first_name\}/gi, cleanFirstName)
+    .replace(/\[Nama Depan\]/gi, cleanFirstName)
+    .replace(/\{full_name\}/gi, cleanFullName)
+    .replace(/\[Nama Lengkap\]/gi, cleanFullName);
+
+  resolved = parseAiCsSpintax(resolved);
+
+  // Prevent awkward duplicated "Kak kak" when firstName falls back to "Kak"
+  resolved = resolved
+    .replace(/\b(kak)\s+\1\b/gi, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([?!.,])/g, "$1")
+    .trim();
+
+  return resolved;
+}
+
+/**
+ * Resolves multi-line Step 1 questions with variables & Spintax and randomly chooses
+ * one primary angle for the current conversation so repeated identical DMs get diverse openers.
+ */
+export function pickSpunStep1Suggestions(
+  rawStep1: string,
+  opts?: { firstName?: string | null; username?: string | null }
+): { primary: string; alternatives: string[] } {
+  const lines = (rawStep1 || "")
+    .split("\n")
+    .map((line) => resolveAiCsTemplateVars(line.trim(), opts))
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return {
+      primary: resolveAiCsTemplateVars(
+        "{Halo|Hai} {first_name}, lagi bikin konten apa sekarang?",
+        opts
+      ),
+      alternatives: [],
+    };
+  }
+
+  const primaryIndex = Math.floor(Math.random() * lines.length);
+  const primary = lines[primaryIndex];
+  const alternatives = lines.filter((_, idx) => idx !== primaryIndex);
+
+  return { primary, alternatives };
+}
+
+export type HandoverTriggerCategory =
+  | "PAYMENT_ORDER"
+  | "REFUND_COMPLAINT"
+  | "ASK_HUMAN"
+  | null;
+
+const PAYMENT_ORDER_HANDOVER_REGEX =
+  /\b((sudah|udah|udh|sdh)\s+(bayar|transfer|tf|checkout|co|beli|lunas|order)|bukti\s+(transfer|bayar|tf)|belum\s+masuk|akses\s+belum|email\s+belum|link\s+akses\s+(error|rusak|tidak\s+bisa|gabisa|gak\s+bisa)|gagal\s+(bayar|checkout|transaksi|transfer)|error\s+(bayar|checkout|payment)|transaksi\s+(gagal|pending|error)|saldo\s+kepotong|terpotong\s+dua\s+kali|double\s+charge)\b/i;
+
+const REFUND_COMPLAINT_HANDOVER_REGEX =
+  /\b(minta\s+refund|ajukan\s+refund|mau\s+refund|balikin\s+uang|kembalikan\s+uang|komplain|kecewa\s+banget|penipuan|nipu|scam|parah\s+banget)\b/i;
+
+const ASK_HUMAN_HANDOVER_REGEX =
+  /\b(bicara\s+(sama|dengan)\s+(admin|owner|orang|manusia)|chat\s+(sama|dengan)\s+(admin|owner|orang\s+asli)|minta\s+admin|hubungin\s+admin|cs\s+asli|manusia\s+asli|mau\s+sama\s+admin)\b/i;
+
+/**
+ * Deterministically detects payment/order issues, refund/complaints, or explicit requests
+ * to speak with a human admin so AI never improvises or hallucinates on sensitive topics.
+ */
+export function detectSensitiveHandoverTrigger(text: string): {
+  matched: boolean;
+  category: HandoverTriggerCategory;
+} {
+  const clean = (text || "").trim();
+  if (!clean) return { matched: false, category: null };
+
+  if (PAYMENT_ORDER_HANDOVER_REGEX.test(clean)) {
+    return { matched: true, category: "PAYMENT_ORDER" };
+  }
+  if (REFUND_COMPLAINT_HANDOVER_REGEX.test(clean)) {
+    return { matched: true, category: "REFUND_COMPLAINT" };
+  }
+  if (ASK_HUMAN_HANDOVER_REGEX.test(clean)) {
+    return { matched: true, category: "ASK_HUMAN" };
+  }
+  return { matched: false, category: null };
+}
+
+export function buildHandoverReply(
+  category: Exclude<HandoverTriggerCategory, null>,
+  toneStyle: AiCsToneStyle,
+  opts?: { firstName?: string | null; username?: string | null }
+): string {
+  let template: string;
+  if (category === "PAYMENT_ORDER") {
+    template =
+      toneStyle === "AKRAB_LOGUE"
+        ? "Siap {first_name}, makasih udah konfirmasi ya 🙏 Biar langsung dicek datanya dengan aman, gue terusin pesan ini ke admin utama biar segera dibantu ya."
+        : "Siap {first_name}, terima kasih sudah konfirmasi ya 🙏 Biar datanya dicek langsung dengan aman, aku teruskan pesan ini ke admin utama supaya segera dibantu ya kak.";
+  } else if (category === "REFUND_COMPLAINT") {
+    template =
+      toneStyle === "AKRAB_LOGUE"
+        ? "Mohon maaf atas ketidaknyamanannya ya {first_name} 🙏 Pesan ini langsung gue terusin ke admin utama biar segera dicek dan dibantu langsung ya."
+        : "Mohon maaf atas ketidaknyamanannya ya {first_name} 🙏 Pesan ini langsung aku teruskan ke admin utama agar segera dicek dan dibantu langsung ya kak.";
+  } else {
+    template =
+      toneStyle === "AKRAB_LOGUE"
+        ? "Siap {first_name}, gue terusin chat ini langsung ke admin ya biar bisa lanjut ngobrol langsung 🙏"
+        : "Siap {first_name}, aku teruskan chat ini langsung ke admin ya biar segera dibalas langsung oleh tim kami 🙏";
+  }
+
+  return resolveAiCsTemplateVars(template, opts);
 }

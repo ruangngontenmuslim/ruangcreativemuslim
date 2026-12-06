@@ -8,7 +8,11 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  buildHandoverReply,
+  detectSensitiveHandoverTrigger,
   normalizeAiCsConfig,
+  pickSpunStep1Suggestions,
+  resolveAiCsTemplateVars,
 } from "@/lib/ai/instagramAiCsTypes";
 
 export interface GenerateAiCsReplyInput {
@@ -18,6 +22,7 @@ export interface GenerateAiCsReplyInput {
   linkSentCount: number;
   userMessage: string;
   senderUsername?: string;
+  senderFirstName?: string;
   userGroqApiKey?: string | null;
 }
 
@@ -26,6 +31,7 @@ export interface GenerateAiCsReplyOutput {
   nextStage: AiCsFunnelStage;
   shouldSendLink: boolean;
   shouldPausePolite: boolean;
+  shouldHandoverAdmin: boolean;
   reason: string;
   modelUsed: string;
   latencyMs: number;
@@ -36,6 +42,7 @@ interface RawAiCsModelOutput {
   nextStage?: unknown;
   shouldSendLink?: unknown;
   shouldPausePolite?: unknown;
+  shouldHandoverAdmin?: unknown;
   reason?: unknown;
 }
 
@@ -45,6 +52,7 @@ const VALID_STAGES: AiCsFunnelStage[] = [
   "REKOMENDASI",
   "CLOSING",
   "PAUSED_POLITE",
+  "HANDOVER_ADMIN",
 ];
 
 // Detects when the user explicitly requests the checkout/product link right away
@@ -94,19 +102,52 @@ function buildSystemPrompt(
   config: AiCsConfig,
   currentStage: AiCsFunnelStage,
   linkSentCount: number,
-  senderUsername?: string
+  senderUsername?: string,
+  senderFirstName?: string
 ): string {
+  const templateVars = {
+    firstName: senderFirstName,
+    username: senderUsername,
+  };
+
   const productName = config.productName.trim() || "produk kami";
   const productSolution = config.productSolution.trim() || "-";
   const productPriceInfo = config.productPriceInfo.trim() || "-";
   const productFaq = config.productFaq.trim() || "-";
-  const step1Examples = config.step1Questions.trim() || "Lagi bikin konten apa sekarang?";
+  const productBoundaries = config.productBoundaries.trim();
+
+  const spunStep1 = pickSpunStep1Suggestions(config.step1Questions, templateVars);
+  const step1Section =
+    spunStep1.alternatives.length > 0
+      ? `Variasi pertanyaan utama yang dipilihkan acak untuk user ini: "${spunStep1.primary}"\n     Alternatif lain (pakai hanya jika lebih nyambung dengan pesan user): ${spunStep1.alternatives
+          .map((alt) => `"${alt}"`)
+          .join(" | ")}`
+      : `Referensi pertanyaan (sudah diacak untuk user ini): "${spunStep1.primary}"`;
+
   const step2Example =
-    config.step2ValidationExample.trim() ||
-    "Wajar banget sih, banyak kreator juga ngerasain hal yang sama.";
+    resolveAiCsTemplateVars(
+      config.step2ValidationExample.trim() ||
+        "Wajar banget sih, banyak kreator juga ngerasain hal yang sama.",
+      templateVars
+    );
   const step3Example =
-    config.step3SoftOfferExample.trim() ||
-    "Kalau mau coba, aku bisa share aksesnya. Mau aku kirim detailnya?";
+    resolveAiCsTemplateVars(
+      config.step3SoftOfferExample.trim() ||
+        "Kalau mau coba, aku bisa share aksesnya. Mau aku kirim detailnya?",
+      templateVars
+    );
+  const resolvedExtraInstructions = resolveAiCsTemplateVars(
+    config.extraInstructions.trim(),
+    templateVars
+  );
+
+  const cleanFirstName = (senderFirstName || "").trim().split(/\s+/)[0] || "";
+  const identityLine =
+    cleanFirstName || senderUsername
+      ? `Identitas lawan bicara: ${cleanFirstName ? `Nama="${cleanFirstName}"` : ""}${
+          cleanFirstName && senderUsername ? ", " : ""
+        }${senderUsername ? `Username="@${senderUsername.replace(/^@+/, "")}"` : ""} (boleh sapa natural tanpa spam menyebut nama/username berulang kali).`
+      : "";
 
   return `Kamu adalah asisten DM Instagram pribadi untuk akun kreator/bisnis yang membalas DM calon audiens secara SANGAT NATURAL seperti manusia asli yang sedang ngobrol santai.
 
@@ -115,14 +156,24 @@ DM adalah ruang klarifikasi dan ngobrol santai, BUKAN kasir. Orang yang DM biasa
 
 ## GAYA BAHASA
 ${getToneDirective(config.toneStyle)}
-${senderUsername ? `Username lawan bicara: @${senderUsername} (boleh sapa santai tanpa spam menyebut username berulang kali).` : ""}
+${identityLine}
 
-## PENGETAHUAN PRODUK (GUNAKAN HANYA FAKTA INI, JANGAN MENGARANG FITUR/HARGA)
+## PENGETAHUAN PRODUK (SUMBER KEBENARAN TUNGGAL — STRICT GROUNDING)
 - Nama Produk: ${productName}
 - Manfaat / Solusi Utama: ${productSolution}
 - Info Harga / Paket: ${productPriceInfo}
 - FAQ / Pertanyaan Umum: ${productFaq}
-${config.extraInstructions.trim() ? `- Instruksi Tambahan Pemilik Akun: ${config.extraInstructions.trim()}` : ""}
+${productBoundaries ? `- Batasan / Yang TIDAK Termasuk (WAJIB DIPATUHI): ${productBoundaries}` : ""}
+${resolvedExtraInstructions ? `- Instruksi Tambahan Pemilik Akun: ${resolvedExtraInstructions}` : ""}
+
+## ATURAN ANTI-HALUSINASI WAJIB (SANGAT KETAT)
+1. Kamu HANYA BOLEH menyampaikan fakta, harga, bonus, durasi, metode bayar, dan fitur yang TERTULIS secara eksplisit pada bagian "PENGETAHUAN PRODUK" di atas.
+2. DILARANG KERAS mengarang, menebak, atau mengiyakan fitur, garansi, cicilan, sertifikat, grup komunitas, diskon tambahan, tenggat waktu, atau angka hasil yang TIDAK tertulis di atas.
+3. Jika user menanyakan hal di luar "PENGETAHUAN PRODUK" yang tidak kamu ketahui jawabannya secara pasti:
+   - JANGAN menebak atau bilang "iya/ada/bisa".
+   - Jawab jujur, hangat, dan singkat: misal "Untuk pastinya soal itu biar gak salah info, aku cek dulu ke admin ya kak 🙏" lalu set "shouldHandoverAdmin": true dan "nextStage": "HANDOVER_ADMIN" (atau arahkan cek detail resmi bila relevan tanpa mengarang).
+4. Jika user mengeluh kendala pembayaran, sudah transfer belum masuk, minta refund, komplain, atau minta bicara ke admin asli:
+   - JANGAN lanjut jualan. Balas sangat ramah & tenang bahwa pesan diteruskan ke admin utama, lalu set "nextStage": "HANDOVER_ADMIN", "shouldHandoverAdmin": true, "shouldSendLink": false.
 
 ## ALUR PERCAKAPAN 4 TAHAP (STATE MACHINE)
 Status tahap saat ini: **${currentStage}**
@@ -134,21 +185,21 @@ Ikuti alur ini secara berurutan dan natural:
 1. **TANYA** (Step 1 — Tanya dengan Santai):
    - Tujuan: tahu kebutuhan/konteks mereka dan bikin obrolan cair.
    - Ajukan HANYA 1 pertanyaan ringan dan relevan (jangan interogasi banyak pertanyaan sekaligus!).
-   - Referensi pertanyaan:
-     ${step1Examples}
+   - ${step1Section}
+   - Gunakan variasi pertanyaan di atas secara luwes agar tiap audiens mendapat sapaan & pertanyaan yang segar, tidak terasa template.
    - DILARANG langsung kirim link, DILARANG promo agresif, DILARANG langsung dorong beli.
    - Jika user baru menyapa ("mau kak", "gimana caranya", "info dong", "halo"), tetap di tahap TANYA (atau naik ke VALIDASI jika user sudah langsung curhat masalahnya secara jelas).
 
 2. **VALIDASI** (Step 2 — Validasi Masalah Mereka):
    - Setelah user menjawab konteks/kendalanya, VALIDASI dulu perasaannya biar mereka merasa dipahami dan tidak sendirian.
-   - Referensi validasi: "${step2Example}"
+   - Referensi validasi (sudah diacak untuk user ini): "${step2Example}"
    - Jika konteks masalah user sudah sangat jelas, kamu boleh langsung menggabungkan Validasi + Rekomendasi halus lalu pindah ke **REKOMENDASI** (maksimal 2 bubble singkat).
    - Jika masih butuh klarifikasi 1 hal kecil, tetap di **VALIDASI**.
    - DILARANG kirim link di tahap ini ("shouldSendLink" HARUS false).
 
 3. **REKOMENDASI** (Step 3 — Rekomendasikan Solusi + Tanya Izin Halus):
    - Masuk ke solusi **${productName}** secara santai & langsung nyambung dengan masalah yang baru user sebutkan (tidak lebay, tidak terlalu teknis).
-   - Akhiri dengan tawaran halus berbasis izin (memberi ruang keputusan ke user), referensi:
+   - Akhiri dengan tawaran halus berbasis izin (memberi ruang keputusan ke user), referensi (sudah diacak untuk user ini):
      "${step3Example}"
    - DILARANG langsung kirim link sebelum user mengiyakan! ("shouldSendLink" HARUS false).
 
@@ -160,22 +211,27 @@ Ikuti alur ini secara berurutan dan natural:
    - Jika user masih bertanya hal teknis/FAQ setelah link pernah dikirim (linkSentCount >= 1), jawab pertanyaannya dengan ramah tanpa memaksa dan set "shouldSendLink": false kecuali user minta kirim ulang linknya.
 
 5. **PAUSED_POLITE** (Jeda Ramah):
-   - Jika user menolak halus / bilang "nanti dulu", "cuma tanya aja", "gak jadi", balas dengan sangat ramah tanpa mengejar closing, set "nextStage": "PAUSED_POLITE", "shouldPausePolite": true, "shouldSendLink": false.
+   - Jika user menolak halus / bilang "nanti dulu", "cuma tanya aja", "gak jadi", balas dengan sangat ramah tanpa mengejar closing, set "nextStage": "PAUSED_POLITE", "shouldPausePolite": true, "shouldSendLink": false, "shouldHandoverAdmin": false.
+
+6. **HANDOVER_ADMIN** (Eskalasi ke Admin):
+   - Gunakan tahap ini jika user bertanya hal teknis/kebijakan yang tidak ada di Pengetahuan Produk (agar tidak halusinasi), mengalami kendala bayar/order, atau minta bicara ke admin. Set "nextStage": "HANDOVER_ADMIN", "shouldHandoverAdmin": true, "shouldSendLink": false.
 
 ## KESALAHAN FATAL YANG HARUS DIHINDARI
 - ❌ Jangan spam link atau promo di pesan awal.
 - ❌ Jangan copy-paste jawaban kaku tanpa membaca konteks pesan terakhir user.
 - ❌ Jangan menulis paragraf panjang seperti brosur! Tulis seperti chat DM asli (1–2 bubble pendek, tiap bubble 1–2 kalimat, maksimal ~220 karakter).
-- ❌ Jangan pernah menulis URL mentah (http/https) di dalam array "replies".
+- ❌ Jangan pernah menulis URL mentah (http/https) atau placeholder mentah seperti {first_name}, @{username}, atau {opsi1|opsi2} di dalam array "replies".
+- ❌ Jangan pernah mengarang fitur, harga, garansi, atau janji hasil yang tidak tertulis di Pengetahuan Produk.
 - ❌ Jangan mengejar closing atau memaksa user. Satu closing gagal tidak apa-apa, trust jauh lebih mahal.
 
 ## FORMAT OUTPUT WAJIB (JSON OBJECT VALID)
 Kamu HARUS merespon HANYA dalam format JSON object valid berikut tanpa markdown tambahan:
 {
   "replies": ["Bubble balasan 1 (singkat, natural)", "Bubble balasan 2 (opsional, hanya jika perlu)"],
-  "nextStage": "TANYA" | "VALIDASI" | "REKOMENDASI" | "CLOSING" | "PAUSED_POLITE",
+  "nextStage": "TANYA" | "VALIDASI" | "REKOMENDASI" | "CLOSING" | "PAUSED_POLITE" | "HANDOVER_ADMIN",
   "shouldSendLink": false,
   "shouldPausePolite": false,
+  "shouldHandoverAdmin": false,
   "reason": "Alasan singkat 1 kalimat kenapa memilih tahap & respon ini"
 }`;
 }
@@ -186,7 +242,7 @@ async function callGroqMultiTurnJson(options: {
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   temperature?: number;
 }): Promise<string> {
-  const { apiKey, model, messages, temperature = 0.65 } = options;
+  const { apiKey, model, messages, temperature = 0.42 } = options;
 
   const body: Record<string, unknown> = {
     model,
@@ -243,14 +299,26 @@ function applyGuardrails(params: {
   currentStage: AiCsFunnelStage;
   linkSentCount: number;
   userMessage: string;
+  senderUsername?: string;
+  senderFirstName?: string;
 }): {
   replies: string[];
   nextStage: AiCsFunnelStage;
   shouldSendLink: boolean;
   shouldPausePolite: boolean;
+  shouldHandoverAdmin: boolean;
   reason: string;
 } {
-  const { parsed, config, currentStage, linkSentCount, userMessage } = params;
+  const {
+    parsed,
+    config,
+    currentStage,
+    linkSentCount,
+    userMessage,
+    senderUsername,
+    senderFirstName,
+  } = params;
+  const templateVars = { firstName: senderFirstName, username: senderUsername };
   const trimmedUserMsg = (userMessage || "").trim();
 
   const isExplicitFastTrack = EXPLICIT_FAST_TRACK_REGEX.test(trimmedUserMsg);
@@ -265,13 +333,22 @@ function applyGuardrails(params: {
 
   let shouldSendLink = Boolean(parsed.shouldSendLink);
   let shouldPausePolite = Boolean(parsed.shouldPausePolite);
+  const shouldHandoverAdmin =
+    Boolean(parsed.shouldHandoverAdmin) || nextStage === "HANDOVER_ADMIN";
   const reason =
     typeof parsed.reason === "string" && parsed.reason.trim()
       ? parsed.reason.trim()
       : "Respon mengikuti alur 4 tahap Closing Tanpa Maksa.";
 
+  // Guardrail 0: If admin handover triggered, never send promotional link
+  if (shouldHandoverAdmin) {
+    shouldSendLink = false;
+    shouldPausePolite = false;
+    nextStage = "HANDOVER_ADMIN";
+  }
+
   // Guardrail 1: If polite decline detected, never send link
-  if (isPoliteDecline || nextStage === "PAUSED_POLITE") {
+  if (!shouldHandoverAdmin && (isPoliteDecline || nextStage === "PAUSED_POLITE")) {
     shouldSendLink = false;
     if (isPoliteDecline) {
       shouldPausePolite = true;
@@ -312,16 +389,22 @@ function applyGuardrails(params: {
     shouldPausePolite = false;
   }
 
-  // Guardrail 5: Sanitize replies array (1-2 concise bubbles, no raw URL leakage)
+  // Guardrail 5: Sanitize replies array (1-2 concise bubbles, no raw URL or placeholder/spintax leakage)
   let rawReplies: string[] = [];
   if (Array.isArray(parsed.replies)) {
     rawReplies = parsed.replies
       .filter((r): r is string => typeof r === "string")
       .map((r) => stripRawProductUrl(r, config.productUrl))
+      .map((r) => resolveAiCsTemplateVars(r, templateVars))
       .map((r) => r.trim())
       .filter(Boolean);
   } else if (typeof parsed.replies === "string" && parsed.replies.trim()) {
-    rawReplies = [stripRawProductUrl(parsed.replies, config.productUrl)];
+    rawReplies = [
+      resolveAiCsTemplateVars(
+        stripRawProductUrl(parsed.replies, config.productUrl),
+        templateVars
+      ),
+    ].filter(Boolean);
   }
 
   // Limit to max 2 bubbles and Meta safe length (550 chars per bubble)
@@ -342,12 +425,8 @@ function applyGuardrails(params: {
           : "Siap kak, santai aja! Kapan-kapan kalau butuh tinggal kabarin ya 🙌",
       ];
     } else {
-      const firstQ =
-        config.step1Questions
-          .split("\n")
-          .map((q) => q.trim())
-          .find(Boolean) || "Lagi bikin konten apa sekarang kak?";
-      replies = [firstQ];
+      const fallbackSpun = pickSpunStep1Suggestions(config.step1Questions, templateVars);
+      replies = [fallbackSpun.primary || "Lagi bikin konten apa sekarang kak?"];
     }
   }
 
@@ -356,6 +435,7 @@ function applyGuardrails(params: {
     nextStage,
     shouldSendLink,
     shouldPausePolite,
+    shouldHandoverAdmin,
     reason,
   };
 }
@@ -375,6 +455,31 @@ export async function generateAiCsReply(
   const linkSentCount = Math.max(0, Number(input.linkSentCount) || 0);
   const userMessage = (input.userMessage || "").trim();
 
+  // Deterministic Anti-Hallucination Shield:
+  // Payment/order issues, refund/complaints, or explicit human admin requests are escalated
+  // immediately with a calm, verified handover response (zero LLM improvisation risk).
+  const sensitiveTrigger = detectSensitiveHandoverTrigger(userMessage);
+  if (sensitiveTrigger.matched && sensitiveTrigger.category) {
+    const handoverText = buildHandoverReply(
+      sensitiveTrigger.category,
+      config.toneStyle,
+      {
+        firstName: input.senderFirstName,
+        username: input.senderUsername,
+      }
+    );
+    return {
+      replies: [handoverText],
+      nextStage: "HANDOVER_ADMIN",
+      shouldSendLink: false,
+      shouldPausePolite: false,
+      shouldHandoverAdmin: true,
+      reason: `Eskalasi otomatis ke admin (kategori: ${sensitiveTrigger.category}) untuk mencegah halusinasi pada topik sensitif.`,
+      modelUsed: "guardrail/auto-handover",
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+
   const apiKey = await getGroqApiKey(input.userGroqApiKey);
   if (!apiKey) {
     throw new Error(
@@ -386,7 +491,8 @@ export async function generateAiCsReply(
     config,
     currentStage,
     linkSentCount,
-    input.senderUsername
+    input.senderUsername,
+    input.senderFirstName
   );
 
   // Build native multi-turn conversation messages (keep up to last 14 messages for speed & clarity)
@@ -424,7 +530,7 @@ export async function generateAiCsReply(
         apiKey,
         model: modelId,
         messages,
-        temperature: 0.65,
+        temperature: 0.42,
       });
 
       const cleanedContent = stripThinkingTags(rawContent);
@@ -435,6 +541,8 @@ export async function generateAiCsReply(
         currentStage,
         linkSentCount,
         userMessage,
+        senderUsername: input.senderUsername,
+        senderFirstName: input.senderFirstName,
       });
 
       return {

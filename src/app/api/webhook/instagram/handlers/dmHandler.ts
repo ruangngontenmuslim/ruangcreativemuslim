@@ -55,6 +55,7 @@ export async function handleIncomingDmEvent(
   }
   const userProfile = await getIgUserProfile(senderId, account.accessToken);
   const senderUsername = userProfile.username || "kak";
+  const senderFirstName = userProfile.name || userProfile.username || "Kak";
 
   // Cari log terbaru milik user ini yang sedang menunggu input kontak (awaitingContact === true)
   const recentAccountLogs = await (prisma as any).instagramAutomationLog.findMany({
@@ -161,6 +162,7 @@ export async function handleIncomingDmEvent(
     origin,
     senderId,
     senderUsername,
+    senderFirstName,
     msgText,
     messageId,
   });
@@ -241,6 +243,7 @@ export async function handleIncomingDmEvent(
           origin,
           senderId,
           senderUsername,
+          senderFirstName,
           msgText,
           messageId,
         });

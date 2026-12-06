@@ -29,6 +29,13 @@ interface SimMessage extends AiCsChatMessage {
   latencyMs?: number;
 }
 
+const SAMPLE_SIM_PROSPECTS = [
+  { firstName: "Budi", username: "budi_kreator" },
+  { firstName: "Sari", username: "sari.harian" },
+  { firstName: "Rina", username: "rina_digital" },
+  { firstName: "Fajar", username: "fajar_konten" },
+];
+
 export function AiCsPhoneSimulator({
   aiCsConfig,
   previewAvatarUrl,
@@ -39,6 +46,7 @@ export function AiCsPhoneSimulator({
   const [messages, setMessages] = useState<SimMessage[]>([]);
   const [currentStage, setCurrentStage] = useState<AiCsFunnelStage>("TANYA");
   const [linkSentCount, setLinkSentCount] = useState(0);
+  const [prospectIdx, setProspectIdx] = useState(0);
   const [inputValue, setInputValue] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -46,6 +54,8 @@ export function AiCsPhoneSimulator({
     modelUsed: string;
     latencyMs: number;
   } | null>(null);
+
+  const activeProspect = SAMPLE_SIM_PROSPECTS[prospectIdx % SAMPLE_SIM_PROSPECTS.length];
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const msgSeqRef = useRef<number>(0);
@@ -60,6 +70,7 @@ export function AiCsPhoneSimulator({
     setMessages([]);
     setCurrentStage("TANYA");
     setLinkSentCount(0);
+    setProspectIdx((prev) => (prev + 1) % SAMPLE_SIM_PROSPECTS.length);
     setErrorMsg(null);
     setLastMeta(null);
   };
@@ -93,7 +104,8 @@ export function AiCsPhoneSimulator({
           currentStage,
           linkSentCount,
           userMessage: trimmed,
-          senderUsername: "calon_pembeli",
+          senderUsername: activeProspect.username,
+          senderFirstName: activeProspect.firstName,
         }),
       });
 
@@ -197,6 +209,9 @@ export function AiCsPhoneSimulator({
               <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-relaxed">
                 Tes langsung obrolan 4 tahap dengan Groq sebelum aturan diaktifkan di @{previewUsername}.
               </p>
+              <span className="inline-block px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[9px] font-semibold">
+                Prospek simulasi: {activeProspect.firstName} (@{activeProspect.username})
+              </span>
             </div>
             <div className="w-full space-y-1.5 pt-1">
               <p className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
@@ -293,6 +308,12 @@ export function AiCsPhoneSimulator({
                   <Loader2 className="w-3 h-3 animate-spin text-violet-500" />
                   <span>Mengetik... (Live jeda {config.delayRange}s)</span>
                 </div>
+              </div>
+            )}
+
+            {currentStage === "HANDOVER_ADMIN" && (
+              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[10px] text-rose-700 dark:text-rose-300 font-medium text-center leading-snug">
+                AI otomatis dijeda ({config.humanTakeoverHours} jam) &amp; dieskalasi ke Admin agar tidak halusinasi. Klik <strong>Reset</strong> untuk simulasi baru.
               </div>
             )}
 

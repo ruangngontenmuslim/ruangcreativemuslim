@@ -210,10 +210,19 @@ export async function tryContinueActiveAiCsConversation(params: {
   origin: string;
   senderId: string;
   senderUsername: string;
+  senderFirstName?: string;
   msgText: string;
   messageId?: string;
 }): Promise<boolean> {
-  const { account, origin, senderId, senderUsername, msgText, messageId } = params;
+  const {
+    account,
+    origin,
+    senderId,
+    senderUsername,
+    senderFirstName,
+    msgText,
+    messageId,
+  } = params;
 
   const existingConv = await prisma.instagramAiConversation.findUnique({
     where: {
@@ -275,6 +284,7 @@ export async function tryContinueActiveAiCsConversation(params: {
     origin,
     senderId,
     senderUsername,
+    senderFirstName,
     msgText,
     messageId,
   });
@@ -296,6 +306,7 @@ export async function scheduleAiCsDmReply(params: {
   origin: string;
   senderId: string;
   senderUsername: string;
+  senderFirstName?: string;
   msgText: string;
   messageId?: string;
 }): Promise<void> {
@@ -307,6 +318,7 @@ export async function scheduleAiCsDmReply(params: {
     origin,
     senderId,
     senderUsername,
+    senderFirstName,
     msgText,
     messageId,
   } = params;
@@ -515,6 +527,7 @@ export async function scheduleAiCsDmReply(params: {
         linkSentCount: Number(freshConv.linkSentCount) || 0,
         userMessage: latestUserText,
         senderUsername: freshConv.senderUsername || senderUsername,
+        senderFirstName: senderFirstName || freshConv.senderUsername || senderUsername,
         userGroqApiKey,
       });
 
@@ -667,6 +680,13 @@ export async function scheduleAiCsDmReply(params: {
         : [];
       const mergedBotIds = Array.from(new Set([...prevBotIds, ...sentMids])).slice(-30);
 
+      const isHandoverTriggered =
+        allSentOk &&
+        (aiResult.shouldHandoverAdmin || aiResult.nextStage === "HANDOVER_ADMIN");
+      const autoHandoverUntil = isHandoverTriggered
+        ? new Date(Date.now() + freshAiConfig.humanTakeoverHours * 60 * 60 * 1000)
+        : undefined;
+
       await prisma.instagramAiConversation.update({
         where: { id: freshConv.id },
         data: {
@@ -679,6 +699,7 @@ export async function scheduleAiCsDmReply(params: {
           replyWindowStart: freshWindowExpired
             ? new Date()
             : freshConv.replyWindowStart || new Date(),
+          ...(autoHandoverUntil ? { humanTakeoverUntil: autoHandoverUntil } : {}),
         },
       });
 
@@ -694,6 +715,10 @@ export async function scheduleAiCsDmReply(params: {
         latencyMs: aiResult.latencyMs,
         turnsCount: (Number(existingMeta.turnsCount) || 0) + (allSentOk ? 1 : 0),
         linkSent: Boolean(existingMeta.linkSent || linkDelivered),
+        needsAdminAttention: Boolean(
+          isHandoverTriggered || existingMeta.needsAdminAttention
+        ),
+        ...(isHandoverTriggered ? { handoverReason: aiResult.reason } : {}),
         lastReplyAt: new Date().toISOString(),
       };
 
@@ -701,7 +726,9 @@ export async function scheduleAiCsDmReply(params: {
         .update({
           where: { id: convLog.id },
           data: {
-            commentText: `[AI CS · ${aiResult.nextStage}] ${latestUserText.slice(0, 160)}`,
+            commentText: isHandoverTriggered
+              ? `[AI CS · HANDOVER ADMIN] ${latestUserText.slice(0, 150)}`
+              : `[AI CS · ${aiResult.nextStage}] ${latestUserText.slice(0, 160)}`,
             dmStatus: allSentOk ? "SENT" : "FAILED",
             errorMessage: allSentOk
               ? stringifyLogMeta(updatedMeta)
@@ -711,7 +738,7 @@ export async function scheduleAiCsDmReply(params: {
         .catch(() => {});
 
       console.log(
-        `✅ [AI CS DM] Replied to ${senderId} (${aiResult.replies.length} bubble, stage: ${aiResult.nextStage}, link: ${linkDelivered}, model: ${aiResult.modelUsed}, ${aiResult.latencyMs}ms)`
+        `✅ [AI CS DM] Replied to ${senderId} (${aiResult.replies.length} bubble, stage: ${aiResult.nextStage}, link: ${linkDelivered}, handover: ${isHandoverTriggered}, model: ${aiResult.modelUsed}, ${aiResult.latencyMs}ms)`
       );
     } catch (bgErr: unknown) {
       botActiveSendingUntil.delete(sendKey);
