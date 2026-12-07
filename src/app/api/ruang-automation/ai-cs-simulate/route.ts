@@ -7,6 +7,7 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  AiCsTriggerSource,
   normalizeAiCsConfig,
 } from "@/lib/ai/instagramAiCsTypes";
 
@@ -54,6 +55,10 @@ export async function POST(req: Request) {
       typeof body.senderFirstName === "string" && body.senderFirstName.trim()
         ? body.senderFirstName.trim()
         : "Kak Harits";
+    const triggerSource: AiCsTriggerSource =
+      body.triggerSource === "STORY_REPLY" || body.triggerSource === "STORY_MENTION"
+        ? body.triggerSource
+        : "DM";
 
     // Hybrid Groq API key lookup: user's personal Groq key first, fallback to system Groq key
     const dbUser = await prisma.user.findUnique({
@@ -70,6 +75,7 @@ export async function POST(req: Request) {
       senderUsername,
       senderFirstName,
       userGroqApiKey: dbUser?.groqApiKey || null,
+      triggerSource,
     });
 
     return NextResponse.json({

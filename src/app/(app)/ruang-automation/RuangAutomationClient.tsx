@@ -1471,8 +1471,13 @@ export default function RuangAutomationClient({
       ruleFormData.targetOtomasi === "Pesan Instagram" ||
       ruleFormData.postType === "DM";
 
+    const isStoryRulePayload =
+      ["Semua Story", "Story Tertentu", "Story Mention"].includes(ruleFormData.targetOtomasi) ||
+      ["ALL_STORIES", "SPECIFIC_STORY", "STORY_MENTION"].includes(ruleFormData.postType);
+
+    const isAiCsCapablePayload = isDmRulePayload || isStoryRulePayload;
     const isAiCsDmPayload =
-      isDmRulePayload && ruleFormData.dmReplyMode === "AI_CS";
+      isAiCsCapablePayload && ruleFormData.dmReplyMode === "AI_CS";
 
     if (isLiveRulePayload && (!ruleFormData.liveContents || ruleFormData.liveContents.length === 0)) {
       showToast("error", "Minimal tambahkan 1 konten untuk Live Instagram");
@@ -1480,8 +1485,17 @@ export default function RuangAutomationClient({
     }
 
     if (isAiCsDmPayload) {
-      if (ruleFormData.triggerCommentType === "KEYWORDS" && !ruleFormData.keywords.trim()) {
-        showToast("error", "Keyword pemicu pesan wajib diisi (atau pilih Semua Pesan DM)");
+      if (
+        !isStoryMentionRule &&
+        ruleFormData.triggerCommentType === "KEYWORDS" &&
+        !ruleFormData.keywords.trim()
+      ) {
+        showToast(
+          "error",
+          isStoryRulePayload
+            ? "Keyword pemicu balasan Story wajib diisi (atau pilih Semua Balasan Story)"
+            : "Keyword pemicu pesan wajib diisi (atau pilih Semua Pesan DM)"
+        );
         return;
       }
       if (!ruleFormData.aiCsConfig?.productName?.trim()) {
@@ -1507,7 +1521,7 @@ export default function RuangAutomationClient({
           )
         )
       : isAiCsDmPayload
-      ? ruleFormData.triggerCommentType === "ALL"
+      ? isStoryMentionRule || ruleFormData.triggerCommentType === "ALL"
         ? []
         : (ruleFormData.keywords || "")
             .split(",")
@@ -1564,7 +1578,7 @@ export default function RuangAutomationClient({
         : isLiveRulePayload
         ? (firstLiveContent?.message || "Halo {first_name}! Terima kasih sudah berkomentar di Live kami.")
         : (ruleFormData.dmMessage || "Halo @username! Terima kasih sudah tertarik."),
-      dmReplyMode: isDmRulePayload ? (ruleFormData.dmReplyMode || "TEMPLATE") : "TEMPLATE",
+      dmReplyMode: isAiCsCapablePayload ? (ruleFormData.dmReplyMode || "TEMPLATE") : "TEMPLATE",
       aiCsConfig: normalizedAiCsConfig,
       messageType: effectiveMsgType,
       buttons: ruleFormData.buttons,

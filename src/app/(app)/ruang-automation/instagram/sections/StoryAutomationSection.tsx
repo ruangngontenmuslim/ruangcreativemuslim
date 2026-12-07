@@ -215,6 +215,11 @@ export function StoryRuleCard({
               >
                 {rule.name}
               </h3>
+              {ruleConfig?.dmReplyMode === "AI_CS" && (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/25 shrink-0">
+                  AI CS
+                </span>
+              )}
               {/* FLOW badge hidden while Visual Flow Builder is temporarily disabled */}
             </div>
 

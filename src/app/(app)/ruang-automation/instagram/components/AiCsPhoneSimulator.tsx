@@ -14,6 +14,8 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  AiCsTriggerSource,
+  STORY_MENTION_SYNTHETIC_MESSAGE,
   normalizeAiCsConfig,
 } from "@/lib/ai/instagramAiCsTypes";
 
@@ -21,6 +23,7 @@ interface AiCsPhoneSimulatorProps {
   aiCsConfig?: Partial<AiCsConfig> | null;
   previewAvatarUrl: string;
   previewUsername: string;
+  triggerSource?: AiCsTriggerSource;
 }
 
 interface SimMessage extends AiCsChatMessage {
@@ -40,6 +43,7 @@ export function AiCsPhoneSimulator({
   aiCsConfig,
   previewAvatarUrl,
   previewUsername,
+  triggerSource = "DM",
 }: AiCsPhoneSimulatorProps) {
   const config = normalizeAiCsConfig(aiCsConfig);
 
@@ -106,6 +110,7 @@ export function AiCsPhoneSimulator({
           userMessage: trimmed,
           senderUsername: activeProspect.username,
           senderFirstName: activeProspect.firstName,
+          triggerSource: messages.length === 0 ? triggerSource : "DM",
         }),
       });
 
@@ -155,11 +160,42 @@ export function AiCsPhoneSimulator({
   const stageMeta = AI_CS_STAGE_META[currentStage] || AI_CS_STAGE_META.TANYA;
   const productLabel = config.productName.trim() || "Magic Voice";
 
-  const quickPrompts = [
-    `Kak, ${productLabel} itu gimana?`,
-    "Mau kak info dong",
-    "Biasanya teks doang, males rekaman",
-  ];
+  const quickPrompts: Array<{ label: string; payload: string }> =
+    triggerSource === "STORY_MENTION"
+      ? [
+          {
+            label: "Mention Story (tanpa teks)",
+            payload: STORY_MENTION_SYNTHETIC_MESSAGE,
+          },
+          {
+            label: "Keren banget kak materinya, izin share di story ya!",
+            payload: "Keren banget kak materinya, izin share di story ya!",
+          },
+          {
+            label: "Mau info lebih lanjut kak",
+            payload: "Mau info lebih lanjut kak",
+          },
+        ]
+      : triggerSource === "STORY_REPLY"
+      ? [
+          { label: "Wah boleh kak, mau kak!", payload: "Wah boleh kak, mau kak!" },
+          { label: "Gimana caranya kak?", payload: "Gimana caranya kak?" },
+          {
+            label: `Kak, ${productLabel} itu gimana?`,
+            payload: `Kak, ${productLabel} itu gimana?`,
+          },
+        ]
+      : [
+          {
+            label: `Kak, ${productLabel} itu gimana?`,
+            payload: `Kak, ${productLabel} itu gimana?`,
+          },
+          { label: "Mau kak info dong", payload: "Mau kak info dong" },
+          {
+            label: "Biasanya teks doang, males rekaman",
+            payload: "Biasanya teks doang, males rekaman",
+          },
+        ];
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-gray-50/50 dark:bg-[#121214]">
@@ -204,7 +240,11 @@ export function AiCsPhoneSimulator({
             </div>
             <div className="space-y-1">
               <p className="text-xs font-bold text-gray-900 dark:text-white">
-                Simulator Live AI CS DM
+                {triggerSource === "STORY_MENTION"
+                  ? "Simulator Live AI CS Story Mention"
+                  : triggerSource === "STORY_REPLY"
+                  ? "Simulator Live AI CS Story"
+                  : "Simulator Live AI CS DM"}
               </p>
               <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-relaxed">
                 Tes langsung obrolan 4 tahap dengan Groq sebelum aturan diaktifkan di @{previewUsername}.
@@ -219,12 +259,12 @@ export function AiCsPhoneSimulator({
               </p>
               {quickPrompts.map((prompt) => (
                 <button
-                  key={prompt}
+                  key={prompt.label}
                   type="button"
-                  onClick={() => sendMessage(prompt)}
+                  onClick={() => sendMessage(prompt.payload)}
                   className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#202024] border border-gray-200 dark:border-white/10 hover:border-violet-400 dark:hover:border-violet-500/60 text-[11px] font-medium text-gray-700 dark:text-gray-200 text-left transition-all cursor-pointer truncate shadow-2xs"
                 >
-                  &ldquo;{prompt}&rdquo;
+                  &ldquo;{prompt.label}&rdquo;
                 </button>
               ))}
             </div>

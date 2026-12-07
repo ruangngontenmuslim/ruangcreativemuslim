@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { normalizeAiCsConfig } from "@/lib/ai/instagramAiCsTypes";
 import {
   buildButtonTemplateMessage,
   buildMainDmPayload,
@@ -156,7 +157,25 @@ export async function handleIncomingDmEvent(
     return;
   }
 
-  // 4. Lanjutkan sesi percakapan AI CS DM yang sedang aktif (dalam 24 jam) tanpa perlu ulang keyword
+  // Detect whether this DM event originated as an unruled IG Story fallback
+  const rawMessage = msgEvent.message as
+    | {
+        reply_to?: { story?: { id?: string } };
+        attachments?: Array<{ type?: string }>;
+        story_mention?: unknown;
+        story_id?: string;
+      }
+    | undefined;
+  const isStoryReply = Boolean(rawMessage?.reply_to?.story);
+  const isStoryMention = Boolean(
+    rawMessage?.attachments?.some((a) => a.type === "story_mention") ||
+      rawMessage?.story_mention ||
+      (msgEvent as { story_mention?: unknown })?.story_mention
+  );
+  const isStoryInteraction = isStoryReply || isStoryMention;
+  const storyId = rawMessage?.reply_to?.story?.id || rawMessage?.story_id || null;
+
+  // 4. Lanjutkan sesi percakapan AI CS (DM maupun Story) yang sedang aktif (dalam 24 jam) tanpa perlu ulang keyword
   const continuedAiCs = await tryContinueActiveAiCsConversation({
     account,
     origin,
@@ -165,6 +184,8 @@ export async function handleIncomingDmEvent(
     senderFirstName,
     msgText,
     messageId,
+    isStoryInteraction,
+    storyId: storyId ? String(storyId) : null,
   });
   if (continuedAiCs) {
     return;
@@ -236,6 +257,17 @@ export async function handleIncomingDmEvent(
 
       // Cabang terisolasi: Jika aturan DM menggunakan mode AI CS Interaktif, jalankan via background after()
       if (dmRuleConfig?.dmReplyMode === "AI_CS") {
+        // Hormati sakelar Fallback Story Tanpa Aturan (allowStoryFallback) pada aturan AI CS DM
+        if (isStoryInteraction) {
+          const dmAiCfg = normalizeAiCsConfig(dmRuleConfig.aiCsConfig);
+          if (!dmAiCfg.allowStoryFallback) {
+            console.log(
+              `🔇 [AI CS DM] Story fallback OFF on rule "${matchedDmRule.name}". Skipping unruled story interaction from sender ${senderId}.`
+            );
+            return;
+          }
+        }
+
         await scheduleAiCsDmReply({
           account,
           rule: matchedDmRule,
@@ -246,6 +278,8 @@ export async function handleIncomingDmEvent(
           senderFirstName,
           msgText,
           messageId,
+          triggerSource: isStoryMention ? "STORY_MENTION" : isStoryReply ? "STORY_REPLY" : "DM",
+          storyId: storyId ? String(storyId) : null,
         });
         return;
       }

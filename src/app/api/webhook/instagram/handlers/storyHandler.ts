@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import { STORY_MENTION_SYNTHETIC_MESSAGE } from "@/lib/ai/instagramAiCsTypes";
+import { scheduleAiCsDmReply } from "./aiDmSalesHandler";
 import {
   buildButtonTemplateMessage,
   buildMainDmPayload,
@@ -123,6 +125,15 @@ export async function handleStoryEvent(
   }
 
   if (!matchedRule) {
+    // Rule Isolation: If active Story rule(s) cover this story (e.g. SPECIFIC_STORY or ALL_STORIES with
+    // keyword filters) and the reply didn't match their keywords, DO NOT leak into DM AI CS.
+    // Only return false (allowing optional DM AI CS fallback) when NO active Story rule covers this story.
+    if (candidateRules.length > 0) {
+      console.log(
+        `⏩ [Meta Webhook] Active Story rule(s) (${candidateRules.length}) cover this story, but reply "${msgText}" did not match keywords. Blocking DM fallback.`
+      );
+      return true;
+    }
     return false;
   }
 
@@ -177,7 +188,8 @@ export async function handleStoryEvent(
   }
 
   if (!isCooldownPassed) {
-    return false;
+    // Active Story Mention rule owns this event; keep isolated from DM fallback during cooldown
+    return true;
   }
 
   console.log(`🎯 [Meta Webhook] Story Rule "${matchedRule.name}" matched for sender ${senderId}!`);
@@ -214,6 +226,34 @@ export async function handleStoryEvent(
   // B. Ambil Profil & Status Follow Pengguna
   const userProfile = await getIgUserProfile(senderId, account.accessToken);
   const senderUsername = userProfile.username || "kak";
+  const senderFirstName = userProfile.name || userProfile.username || "Kak";
+
+  // Cabang Terisolasi: Jika Aturan Story memakai mode AI CS Interaktif, jalankan lewat AI CS Story
+  // sehingga seluruh obrolan lanjutan terikat ke aturan Story ini dan tidak bercampur dengan AI CS DM.
+  if (ruleConfig?.dmReplyMode === "AI_CS") {
+    const effectiveMsgText =
+      (msgText || "").trim() ||
+      (isStoryMention ? STORY_MENTION_SYNTHETIC_MESSAGE : "❤️");
+
+    console.log(
+      `🤖 [Meta Webhook] Story Rule "${matchedRule.name}" running in AI_CS mode for sender ${senderId} (type: ${matchedRule.triggerType}).`
+    );
+
+    await scheduleAiCsDmReply({
+      account,
+      rule: matchedRule,
+      ruleConfig,
+      origin,
+      senderId,
+      senderUsername,
+      senderFirstName,
+      msgText: effectiveMsgText,
+      messageId,
+      triggerSource: isStoryMention ? "STORY_MENTION" : "STORY_REPLY",
+      storyId: storyId ? String(storyId) : null,
+    });
+    return true;
+  }
 
   const initialMeta: Record<string, any> = {
     senderId,

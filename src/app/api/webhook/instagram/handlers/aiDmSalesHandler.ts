@@ -16,10 +16,13 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  AiCsTriggerSource,
   buildSendingLockMarker,
   getRandomDelayMs,
+  isAiCsSupportedTriggerType,
   isBotOwnedEchoEvent,
   isPostLinkClosingAck,
+  isStoryTriggerType,
   normalizeAiCsConfig,
   stripSendingLockMarkers,
 } from "@/lib/ai/instagramAiCsTypes";
@@ -230,6 +233,8 @@ export async function tryContinueActiveAiCsConversation(params: {
   senderFirstName?: string;
   msgText: string;
   messageId?: string;
+  isStoryInteraction?: boolean;
+  storyId?: string | null;
 }): Promise<boolean> {
   const {
     account,
@@ -239,6 +244,8 @@ export async function tryContinueActiveAiCsConversation(params: {
     senderFirstName,
     msgText,
     messageId,
+    isStoryInteraction = false,
+    storyId = null,
   } = params;
 
   const existingConv = await prisma.instagramAiConversation.findUnique({
@@ -253,8 +260,11 @@ export async function tryContinueActiveAiCsConversation(params: {
 
   if (!existingConv || !existingConv.rule) return false;
 
-  // Verify the linked rule is still active, is a DM rule, and is in AI_CS mode
-  if (!existingConv.rule.isActive || existingConv.rule.triggerType !== "DM") {
+  // Verify the linked rule is still active, supports AI CS (DM or Story), and is in AI_CS mode
+  if (
+    !existingConv.rule.isActive ||
+    !isAiCsSupportedTriggerType(existingConv.rule.triggerType)
+  ) {
     return false;
   }
 
@@ -269,6 +279,30 @@ export async function tryContinueActiveAiCsConversation(params: {
   ).getTime();
   if (Date.now() - lastActivityMs > DAY_MS) {
     return false;
+  }
+
+  // Story Fallback Guard when an unruled Story interaction reaches dmHandler:
+  // 1) If active conv belongs to a DM rule whose allowStoryFallback is OFF -> silently ignore!
+  // 2) If active conv belongs to a DIFFERENT specific Story rule -> do NOT hijack this unruled Story;
+  //    return false so dmHandler can evaluate DM rule fallback setting cleanly.
+  if (isStoryInteraction) {
+    if (existingConv.rule.triggerType === "DM") {
+      const dmAiCfg = normalizeAiCsConfig(ruleConfig.aiCsConfig);
+      if (!dmAiCfg.allowStoryFallback) {
+        console.log(
+          `🔇 [AI CS DM] Story fallback OFF on rule "${existingConv.rule.name}" — skipping unruled story reply from sender ${senderId}.`
+        );
+        return true;
+      }
+    } else if (isStoryTriggerType(existingConv.rule.triggerType)) {
+      const sameSpecificStory =
+        existingConv.rule.triggerType === "SPECIFIC_STORY" &&
+        Boolean(storyId) &&
+        String(existingConv.rule.specificPostId) === String(storyId);
+      if (existingConv.rule.triggerType !== "ALL_STORIES" && !sameSpecificStory) {
+        return false;
+      }
+    }
   }
 
   // Respect active Human Takeover pause — silently hold off so owner isn't interrupted
@@ -306,6 +340,8 @@ export async function tryContinueActiveAiCsConversation(params: {
     senderFirstName,
     msgText,
     messageId,
+    triggerSource: isStoryInteraction ? "STORY_REPLY" : "DM",
+    storyId,
   });
 
   return true;
@@ -328,6 +364,8 @@ export async function scheduleAiCsDmReply(params: {
   senderFirstName?: string;
   msgText: string;
   messageId?: string;
+  triggerSource?: AiCsTriggerSource;
+  storyId?: string | null;
 }): Promise<void> {
   const {
     account,
@@ -340,6 +378,8 @@ export async function scheduleAiCsDmReply(params: {
     senderFirstName,
     msgText,
     messageId,
+    triggerSource = "DM",
+    storyId = null,
   } = params;
 
   const aiConfig = normalizeAiCsConfig(ruleConfig.aiCsConfig);
@@ -548,16 +588,28 @@ export async function scheduleAiCsDmReply(params: {
         senderUsername: freshConv.senderUsername || senderUsername,
         senderFirstName: senderFirstName || freshConv.senderUsername || senderUsername,
         userGroqApiKey,
+        triggerSource,
       });
 
-      // Ensure 1 log row per conversation session so Terkirim / Klik / CTR metrics stay accurate
-      const convLogCommentId = `ai_conv_${freshConv.id}`;
+      // Ensure 1 log row per (conversation, rule) session so DM & Story Terkirim / Klik / CTR
+      // metrics AND Story Mention frequency cooldown stay isolated and accurate
+      const convLogCommentId = `ai_conv_${freshConv.id}_${freshConv.rule.id}`;
+      const legacyConvLogCommentId = `ai_conv_${freshConv.id}`;
       let convLog = await prisma.instagramAutomationLog.findFirst({
         where: {
           accountId: account.id,
-          commentId: convLogCommentId,
+          ruleId: freshConv.rule.id,
+          commentId: { in: [convLogCommentId, legacyConvLogCommentId] },
         },
       });
+
+      const isStoryRule = isStoryTriggerType(freshConv.rule.triggerType);
+      const logPrefix =
+        freshConv.rule.triggerType === "STORY_MENTION"
+          ? "[AI CS Story Mention]"
+          : isStoryRule
+          ? "[AI CS Story]"
+          : "[AI CS]";
 
       if (!convLog) {
         convLog = await prisma.instagramAutomationLog.create({
@@ -565,13 +617,15 @@ export async function scheduleAiCsDmReply(params: {
             accountId: account.id,
             ruleId: freshConv.rule.id,
             fromUsername: freshConv.senderUsername || senderUsername || "pengguna",
-            commentText: `[AI CS] ${latestUserText.slice(0, 180)}`,
+            commentText: `${logPrefix} ${latestUserText.slice(0, 170)}`,
             commentId: convLogCommentId,
             replyCommentStatus: "SKIPPED",
             dmStatus: "SENT",
             errorMessage: stringifyLogMeta({
               senderId,
-              isDmTrigger: true,
+              isDmTrigger: !isStoryRule,
+              isStory: isStoryRule,
+              storyId: storyId || (freshConv.rule.triggerType === "STORY_MENTION" ? "story_mention" : undefined),
               isAiCs: true,
               funnelStage: aiResult.nextStage,
               modelUsed: aiResult.modelUsed,
@@ -580,6 +634,14 @@ export async function scheduleAiCsDmReply(params: {
             }),
           },
         });
+      } else if (triggerSource === "STORY_MENTION") {
+        // Refresh cooldown timestamp when a fresh Story Mention triggers an existing AI CS conversation
+        await prisma.instagramAutomationLog
+          .update({
+            where: { id: convLog.id },
+            data: { createdAt: new Date() },
+          })
+          .catch(() => {});
       }
 
       // Guard echo detector BOTH in-memory AND in PostgreSQL BEFORE calling Meta Graph API

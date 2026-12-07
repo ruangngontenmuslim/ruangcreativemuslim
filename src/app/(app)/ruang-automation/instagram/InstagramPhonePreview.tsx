@@ -111,7 +111,12 @@ export function InstagramPhonePreview({
       ? (ruleFormData.keywords[0]?.trim() || "mau")
       : "mau";
 
-  const isAiCsDmMode = isDmTarget && ruleFormData?.dmReplyMode === "AI_CS";
+  const isAiCsDmMode = (isDmTarget || isStoryTarget) && ruleFormData?.dmReplyMode === "AI_CS";
+  const aiCsTriggerSource = isStoryMentionTarget
+    ? ("STORY_MENTION" as const)
+    : isStoryTarget
+    ? ("STORY_REPLY" as const)
+    : ("DM" as const);
 
   return (
     <div
@@ -125,7 +130,11 @@ export function InstagramPhonePreview({
         <div className="flex items-center justify-between pb-4 border-b border-gray-200/60 dark:border-white/5">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-              {isAiCsDmMode ? "Pratinjau & Simulator AI CS" : "Pratinjau"}
+              {isAiCsDmMode
+                ? isStoryTarget
+                  ? "Pratinjau & Simulator AI CS Story"
+                  : "Pratinjau & Simulator AI CS"
+                : "Pratinjau"}
             </h3>
             {isAiCsDmMode && (
               <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-400 text-[10px] font-bold flex items-center gap-1">
@@ -189,7 +198,7 @@ export function InstagramPhonePreview({
                   : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
               }`}
             >
-              Pesan DM
+              {isAiCsDmMode ? "Simulator AI CS" : "Pesan DM"}
             </button>
           </div>
         </div>
@@ -303,6 +312,7 @@ export function InstagramPhonePreview({
                     aiCsConfig={ruleFormData?.aiCsConfig}
                     previewAvatarUrl={previewAvatarUrl}
                     previewUsername={previewUsername}
+                    triggerSource={aiCsTriggerSource}
                   />
                 ) : (
                   <>

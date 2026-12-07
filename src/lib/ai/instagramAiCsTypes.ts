@@ -23,6 +23,34 @@ export type AiCsFunnelStage =
 
 export type DmReplyMode = "TEMPLATE" | "AI_CS";
 
+export type AiCsTriggerSource = "DM" | "STORY_REPLY" | "STORY_MENTION";
+
+export const AI_CS_SUPPORTED_TRIGGER_TYPES = [
+  "DM",
+  "SPECIFIC_STORY",
+  "ALL_STORIES",
+  "STORY_MENTION",
+] as const;
+
+export const STORY_TRIGGER_TYPES = [
+  "SPECIFIC_STORY",
+  "ALL_STORIES",
+  "STORY_MENTION",
+] as const;
+
+export function isAiCsSupportedTriggerType(triggerType?: string | null): boolean {
+  if (!triggerType) return false;
+  return (AI_CS_SUPPORTED_TRIGGER_TYPES as readonly string[]).includes(triggerType);
+}
+
+export function isStoryTriggerType(triggerType?: string | null): boolean {
+  if (!triggerType) return false;
+  return (STORY_TRIGGER_TYPES as readonly string[]).includes(triggerType);
+}
+
+export const STORY_MENTION_SYNTHETIC_MESSAGE =
+  "[User baru saja me-mention akun ini di Instagram Story mereka tanpa teks tambahan]";
+
 export interface AiCsChatMessage {
   role: "user" | "assistant";
   text: string;
@@ -47,6 +75,8 @@ export interface AiCsConfig {
   step2ValidationExample: string;
   step3SoftOfferExample: string;
   allowFastTrackLink: boolean;
+  allowStoryFallback: boolean;
+  storyContext: string;
   enableLinkTracking: boolean;
   humanTakeoverHours: 6 | 12 | 24;
   maxRepliesPer24h: number;
@@ -216,6 +246,8 @@ export const DEFAULT_AI_CS_CONFIG: AiCsConfig = {
   step3SoftOfferExample:
     "Kalau mau coba biar gak ribet di VO tapi konten tetap hidup, aku bisa share aksesnya. Mau aku kirim detailnya?",
   allowFastTrackLink: true,
+  allowStoryFallback: true,
+  storyContext: "",
   enableLinkTracking: true,
   humanTakeoverHours: 12,
   maxRepliesPer24h: 12,
@@ -316,6 +348,12 @@ export function normalizeAiCsConfig(raw?: Partial<AiCsConfig> | null): AiCsConfi
       typeof input.allowFastTrackLink === "boolean"
         ? input.allowFastTrackLink
         : DEFAULT_AI_CS_CONFIG.allowFastTrackLink,
+    allowStoryFallback:
+      typeof input.allowStoryFallback === "boolean"
+        ? input.allowStoryFallback
+        : DEFAULT_AI_CS_CONFIG.allowStoryFallback,
+    storyContext:
+      typeof input.storyContext === "string" ? input.storyContext : "",
     enableLinkTracking:
       typeof input.enableLinkTracking === "boolean"
         ? input.enableLinkTracking

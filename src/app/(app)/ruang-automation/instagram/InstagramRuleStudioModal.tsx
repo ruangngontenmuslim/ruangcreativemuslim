@@ -113,7 +113,8 @@ export function InstagramRuleStudioModal({
     ruleFormData.targetOtomasi === "Live Instagram" || ruleFormData.postType === "LIVE";
   const isDmTarget =
     ruleFormData.targetOtomasi === "Pesan Instagram" || ruleFormData.postType === "DM";
-  const isAiCsDmMode = isDmTarget && ruleFormData.dmReplyMode === "AI_CS";
+  const isAiCsCapableTarget = isDmTarget || isStoryTarget;
+  const isAiCsMode = isAiCsCapableTarget && ruleFormData.dmReplyMode === "AI_CS";
 
   const activeLiveContent =
     ruleFormData.liveContents[activeLiveContentIdx] || ruleFormData.liveContents[0] || null;
@@ -253,9 +254,15 @@ export function InstagramRuleStudioModal({
                                   key={item}
                                   type="button"
                                   onClick={() => {
+                                    const nextSupportsAiCs =
+                                      item === "Pesan Instagram" ||
+                                      item === "Semua Story" ||
+                                      item === "Story Tertentu" ||
+                                      item === "Story Mention";
                                     setRuleFormData({
                                       ...ruleFormData,
                                       targetOtomasi: item,
+                                      ...(!nextSupportsAiCs ? { dmReplyMode: "TEMPLATE" as const } : {}),
                                       ...(item === "Pesan Instagram" && ruleFormData.dmReplyMode !== "AI_CS"
                                         ? { triggerCommentType: "KEYWORDS" as const }
                                         : {}),
@@ -279,7 +286,8 @@ export function InstagramRuleStudioModal({
                                     if (
                                       item === "Story Mention" ||
                                       item === "Live Instagram" ||
-                                      item === "Pesan Instagram"
+                                      item === "Pesan Instagram" ||
+                                      (nextSupportsAiCs && ruleFormData.dmReplyMode === "AI_CS")
                                     ) {
                                       setActivePreviewTab("DM");
                                     }
@@ -302,11 +310,12 @@ export function InstagramRuleStudioModal({
                     )}
                   </div>
 
-                  {/* 2b. Mode Balasan DM (Hanya muncul ketika Target Otomasi === Pesan Instagram) */}
-                  {isDmTarget && (
+                  {/* 2b. Mode Balasan (Pesan Instagram & Semua Target Story: Story Tertentu, Semua Story, Story Mention) */}
+                  {isAiCsCapableTarget && (
                     <div className="space-y-2 pt-1 animate-in fade-in duration-200">
                       <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
-                        Mode Balasan Pesan DM <span className="text-rose-500">*</span>
+                        {isStoryTarget ? "Mode Balasan Story" : "Mode Balasan Pesan DM"}{" "}
+                        <span className="text-rose-500">*</span>
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {/* Mode 1: Balasan Template Standar (Existing flow 100% untouched) */}
@@ -316,12 +325,12 @@ export function InstagramRuleStudioModal({
                             setRuleFormData({
                               ...ruleFormData,
                               dmReplyMode: "TEMPLATE",
-                              triggerCommentType: "KEYWORDS",
+                              ...(isDmTarget ? { triggerCommentType: "KEYWORDS" as const } : {}),
                             });
                             setActivePreviewTab("DM");
                           }}
                           className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
-                            !isAiCsDmMode
+                            !isAiCsMode
                               ? "border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/20"
                               : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
                           }`}
@@ -330,7 +339,7 @@ export function InstagramRuleStudioModal({
                             <div className="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                               <MessageSquare className="w-4 h-4" />
                             </div>
-                            {!isAiCsDmMode && (
+                            {!isAiCsMode && (
                               <Check className="w-4 h-4 text-orange-600 dark:text-orange-400 stroke-[2.5]" />
                             )}
                           </div>
@@ -339,7 +348,9 @@ export function InstagramRuleStudioModal({
                               Balasan Template (Standar)
                             </p>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
-                              Balasan tetap berdasarkan keyword, tombol, welcome &amp; follow-up.
+                              {isStoryTarget
+                                ? "Balasan template tetap untuk Story (tombol, welcome, follow & follow-up)."
+                                : "Balasan tetap berdasarkan keyword, tombol, welcome & follow-up."}
                             </p>
                           </div>
                         </button>
@@ -357,7 +368,7 @@ export function InstagramRuleStudioModal({
                             setActivePreviewTab("DM");
                           }}
                           className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
-                            isAiCsDmMode
+                            isAiCsMode
                               ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
                               : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
                           }`}
@@ -370,7 +381,7 @@ export function InstagramRuleStudioModal({
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-violet-600 text-white">
                                 BARU
                               </span>
-                              {isAiCsDmMode && (
+                              {isAiCsMode && (
                                 <Check className="w-4 h-4 text-violet-600 dark:text-violet-400 stroke-[2.5]" />
                               )}
                             </div>
@@ -380,7 +391,9 @@ export function InstagramRuleStudioModal({
                               AI CS Interaktif
                             </p>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
-                              Ngobrol natural 4 tahap (Closing Tanpa Maksa) + jeda anti-spam.
+                              {isStoryTarget
+                                ? "AI CS khusus Story ini (terisolasi dari AI CS DM) + jeda anti-spam."
+                                : "Ngobrol natural 4 tahap (Closing Tanpa Maksa) + jeda anti-spam."}
                             </p>
                           </div>
                         </button>
@@ -856,12 +869,39 @@ export function InstagramRuleStudioModal({
                         </div>
                       )}
 
-                      {/* 4B. KONFIGURASI AI CS INTERAKTIF (Khusus Pesan Instagram mode AI_CS) */}
-                      {isAiCsDmMode ? (
-                        <AiCsDmConfigSection
-                          ruleFormData={ruleFormData}
-                          setRuleFormData={setRuleFormData}
-                        />
+                      {/* 4B. KONFIGURASI AI CS INTERAKTIF (Untuk Pesan Instagram & Target Story mode AI_CS) */}
+                      {isAiCsMode ? (
+                        <div className="space-y-4">
+                          {/* Balas Reaksi ❤️ tetap tersedia untuk Story Tertentu & Semua Story di mode AI CS */}
+                          {isStoryTarget && !isStoryMentionTarget && (
+                            <div className="p-3.5 rounded-xl border border-gray-200/80 dark:border-[#2C3246] bg-white dark:bg-[#141B31] flex items-center justify-between gap-3 animate-in fade-in duration-200">
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-bold text-gray-900 dark:text-white">Balas Reaksi</span>
+                                  <span className="text-sm">❤️</span>
+                                </div>
+                                <p className="text-[11px] text-gray-500">Balas ❤️ otomatis pada balasan story sebelum AI CS menjawab</p>
+                              </div>
+                              <Switch
+                                size="sm"
+                                checked={Boolean(ruleFormData.replyHeartReaction)}
+                                onChange={(nextVal) => setRuleFormData({ ...ruleFormData, replyHeartReaction: nextVal })}
+                              />
+                            </div>
+                          )}
+
+                          <AiCsDmConfigSection
+                            ruleFormData={ruleFormData}
+                            setRuleFormData={setRuleFormData}
+                            targetKind={
+                              isStoryMentionTarget
+                                ? "STORY_MENTION"
+                                : isStoryTarget
+                                ? "STORY"
+                                : "DM"
+                            }
+                          />
+                        </div>
                       ) : (
                         <>
                           {/* 4. Trigger Komentar / Pemicu Pesan (Komponen Terpusat Global) */}

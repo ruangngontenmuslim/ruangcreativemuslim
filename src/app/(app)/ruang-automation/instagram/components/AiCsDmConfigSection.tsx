@@ -35,15 +35,19 @@ interface AiCsDmFormData {
 interface AiCsDmConfigSectionProps {
   ruleFormData: AiCsDmFormData;
   setRuleFormData: (data: AiCsDmFormData) => void;
+  targetKind?: "DM" | "STORY" | "STORY_MENTION";
 }
 
 export function AiCsDmConfigSection({
   ruleFormData,
   setRuleFormData,
+  targetKind = "DM",
 }: AiCsDmConfigSectionProps) {
   const [showAdvancedFunnel, setShowAdvancedFunnel] = useState(false);
 
   const aiConfig: AiCsConfig = normalizeAiCsConfig(ruleFormData.aiCsConfig);
+  const isStoryKind = targetKind === "STORY" || targetKind === "STORY_MENTION";
+  const isStoryMentionKind = targetKind === "STORY_MENTION";
 
   const updateAiConfig = (patch: Partial<AiCsConfig>) => {
     setRuleFormData({
@@ -84,75 +88,91 @@ export function AiCsDmConfigSection({
           ))}
         </div>
         <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
-          AI tidak langsung spam link di awal. AI akan mengajak ngobrol santai, memvalidasi kendala audiens, merekomendasikan produk, lalu mengirim tombol akses setelah mereka setuju.
+          {isStoryKind
+            ? "Percakapan yang masuk dari aturan Story ini terisolasi khusus di AI CS Story ini (tidak bercampur dengan AI CS DM). AI akan mengajak ngobrol santai, memvalidasi kendala audiens, lalu mengirim akses setelah mereka setuju."
+            : "AI tidak langsung spam link di awal. AI akan mengajak ngobrol santai, memvalidasi kendala audiens, merekomendasikan produk, lalu mengirim tombol akses setelah mereka setuju."}
         </p>
       </div>
 
-      {/* SECTION A: PEMICU DM AWAL */}
+      {/* SECTION A: PEMICU AWAL */}
       <div className="space-y-3 pt-2 border-t border-gray-200 dark:border-[#2C3246]">
         <div>
           <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-            1. Pemicu Percakapan DM
+            {isStoryMentionKind
+              ? "1. Pemicu Story Mention"
+              : isStoryKind
+              ? "1. Pemicu Balasan Story"
+              : "1. Pemicu Percakapan DM"}
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Tentukan DM masuk seperti apa yang akan mulai dilayani AI CS. Balasan lanjutan user akan otomatis nyambung tanpa perlu ulang kata kunci.
+            {isStoryMentionKind
+              ? "Setiap kali akun kamu di-mention di Story orang lain (sesuai pengaturan Frekuensi di atas), AI CS Story ini akan menyapa hangat dan melanjutkan obrolan di DM secara terisolasi."
+              : isStoryKind
+              ? "Tentukan balasan Story seperti apa yang mulai dilayani AI CS Story ini. Chat lanjutan di DM otomatis tetap ditangani AI CS Story ini tanpa tercampur AI CS DM."
+              : "Tentukan DM masuk seperti apa yang akan mulai dilayani AI CS. Balasan lanjutan user akan otomatis nyambung tanpa perlu ulang kata kunci."}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() =>
-              setRuleFormData({
-                ...ruleFormData,
-                triggerCommentType: "ALL",
-              })
-            }
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              ruleFormData.triggerCommentType === "ALL"
-                ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
-                : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-xs font-bold text-gray-900 dark:text-white">
-                Semua Pesan DM
-              </span>
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                Natural
-              </span>
-            </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-              Cocok untuk DM organik seperti &ldquo;mau kak&rdquo;, &ldquo;gimana caranya?&rdquo;, &ldquo;halo&rdquo;.
-            </p>
-          </button>
+        {!isStoryMentionKind && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                setRuleFormData({
+                  ...ruleFormData,
+                  triggerCommentType: "ALL",
+                })
+              }
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                ruleFormData.triggerCommentType === "ALL"
+                  ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
+                  : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                  {isStoryKind ? "Semua Balasan Story" : "Semua Pesan DM"}
+                </span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  Natural
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                {isStoryKind
+                  ? 'Cocok untuk Story promosi yang mengundang balasan bebas seperti "mau kak", "boleh", "caranya?".'
+                  : 'Cocok untuk DM organik seperti "mau kak", "gimana caranya?", "halo".'}
+              </p>
+            </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setRuleFormData({
-                ...ruleFormData,
-                triggerCommentType: "KEYWORDS",
-              })
-            }
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              ruleFormData.triggerCommentType === "KEYWORDS"
-                ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
-                : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-xs font-bold text-gray-900 dark:text-white">
-                Kata Kunci Tertentu
-              </span>
-            </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-              AI hanya aktif jika pesan pertama mengandung kata tertentu.
-            </p>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() =>
+                setRuleFormData({
+                  ...ruleFormData,
+                  triggerCommentType: "KEYWORDS",
+                })
+              }
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                ruleFormData.triggerCommentType === "KEYWORDS"
+                  ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
+                  : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                  Kata Kunci Tertentu
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                {isStoryKind
+                  ? "AI hanya aktif jika balasan Story mengandung kata kunci tertentu (komen lain tidak bocor ke AI CS DM)."
+                  : "AI hanya aktif jika pesan pertama mengandung kata tertentu."}
+              </p>
+            </button>
+          </div>
+        )}
 
-        {ruleFormData.triggerCommentType === "KEYWORDS" && (
+        {!isStoryMentionKind && ruleFormData.triggerCommentType === "KEYWORDS" && (
           <div className="p-3.5 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50/50 dark:bg-white/[0.02] space-y-3 animate-in fade-in duration-150">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1">
@@ -199,6 +219,42 @@ export function AiCsDmConfigSection({
             )}
           </div>
         )}
+
+        {/* Sakelar ON/OFF Fallback Balasan Story Tanpa Aturan (Khusus AI CS DM) */}
+        {!isStoryKind && (
+          <div className="p-3.5 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50/60 dark:bg-white/[0.02] flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                  Fallback Balasan Story Tanpa Aturan
+                </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                    aiConfig.allowStoryFallback
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : "bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-400"
+                  }`}
+                >
+                  {aiConfig.allowStoryFallback ? "ON" : "OFF"}
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                {aiConfig.allowStoryFallback
+                  ? "Aktif: jika kamu upload IG Story tanpa memasang Aturan Story aktif, balasan teks di Story tersebut otomatis dilayani AI CS DM ini. Jika ada Aturan Story aktif, tetap diproses khusus oleh Story tersebut."
+                  : "Nonaktif: AI CS DM ini hanya melayani DM langsung. Balasan pada IG Story yang tidak punya Aturan Story akan diabaikan agar Story harian tidak ikut dibalas AI."}
+              </p>
+            </div>
+            <div className="pt-0.5 shrink-0">
+              <Switch
+                size="sm"
+                checked={Boolean(aiConfig.allowStoryFallback)}
+                onChange={(nextVal) =>
+                  updateAiConfig({ allowStoryFallback: nextVal })
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* SECTION B: PENGETAHUAN PRODUK & LINK CLOSING */}
@@ -216,6 +272,33 @@ export function AiCsDmConfigSection({
         </div>
 
         <div className="space-y-3">
+          {/* Konteks Isi Story (Khusus Aturan Story AI CS) */}
+          {isStoryKind && (
+            <div className="p-3.5 rounded-xl border border-pink-500/25 bg-pink-500/[0.04] dark:bg-pink-500/[0.06] space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
+                <Sparkles className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+                <span>
+                  {isStoryMentionKind
+                    ? "Konteks / Tujuan Balasan Story Mention (Opsional)"
+                    : "Konteks Isi Story Ini (Opsional, Sangat Disarankan)"}
+                </span>
+              </label>
+              <textarea
+                rows={3}
+                value={aiConfig.storyContext}
+                onChange={(e) => updateAiConfig({ storyContext: e.target.value })}
+                placeholder={
+                  isStoryMentionKind
+                    ? "Contoh: Ucapkan terima kasih hangat sudah mention akun ini di Story, apresiasi kontennya, lalu tanya santai apakah sedang belajar ngonten faceless juga."
+                    : 'Contoh: Di Story ini aku share bukti hasil jualan produk digital faceless & tanya "siapa yang mau rahasia strateginya? komen di story ini". Jawab langsung nyambung ke isi Story ini ya!'
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 dark:border-pink-500/25 bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-500/20 resize-y"
+              />
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
+                AI tidak bisa melihat visual gambar/video Story secara langsung — tulis 1–2 kalimat ringkas tentang Story ini agar balasan AI CS langsung 100% nyambung.
+              </p>
+            </div>
+          )}
           <div className="space-y-1">
             <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
               Nama Produk / Penawaran <span className="text-rose-500">*</span>

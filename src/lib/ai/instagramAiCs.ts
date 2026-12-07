@@ -8,6 +8,7 @@ import {
   AiCsChatMessage,
   AiCsConfig,
   AiCsFunnelStage,
+  AiCsTriggerSource,
   buildAmbiguityClarificationReply,
   buildHandoverReply,
   buildPostLinkThankYouReply,
@@ -32,6 +33,7 @@ export interface GenerateAiCsReplyInput {
   senderUsername?: string;
   senderFirstName?: string;
   userGroqApiKey?: string | null;
+  triggerSource?: AiCsTriggerSource;
 }
 
 export interface GenerateAiCsReplyOutput {
@@ -107,13 +109,14 @@ function getToneDirective(toneStyle: AiCsConfig["toneStyle"]): string {
   }
 }
 
-function buildSystemPrompt(
+export function buildAiCsSystemPrompt(
   config: AiCsConfig,
   currentStage: AiCsFunnelStage,
   linkSentCount: number,
   senderUsername?: string,
   senderFirstName?: string,
-  historyGapMinutes: number = 0
+  historyGapMinutes: number = 0,
+  triggerSource: AiCsTriggerSource = "DM"
 ): string {
   const templateVars = {
     firstName: senderFirstName,
@@ -125,6 +128,10 @@ function buildSystemPrompt(
   const productPriceInfo = config.productPriceInfo.trim() || "-";
   const productFaq = config.productFaq.trim() || "-";
   const productBoundaries = config.productBoundaries.trim();
+  const resolvedStoryContext = resolveAiCsTemplateVars(
+    (config.storyContext || "").trim(),
+    templateVars
+  );
 
   const spunStep1 = pickSpunStep1Suggestions(config.step1Questions, templateVars);
   const step1Section =
@@ -159,6 +166,23 @@ function buildSystemPrompt(
         }${senderUsername ? `Username="@${senderUsername.replace(/^@+/, "")}"` : ""} (boleh sapa natural tanpa spam menyebut nama/username berulang kali).`
       : "";
 
+  const storyContextBlock =
+    triggerSource === "STORY_MENTION"
+      ? `## KONTEKS INTERAKSI: IG STORY MENTION
+- User baru saja **me-mention akun ini di Instagram Story mereka** (pesan bisa berupa ucapan, reaksi, atau tanpa teks).
+- WAJIB apresiasi & ucapkan terima kasih yang hangat dan tulus dulu atas mention-nya sebelum mengajak ngobrol ringan! JANGAN langsung berjualan agresif atau mengirim link di pesan pertama.
+${resolvedStoryContext ? `- Konteks / Tujuan Khusus Story Mention dari Pemilik Akun: ${resolvedStoryContext}` : "- Setelah berterima kasih hangat, boleh tanya santai/buka obrolan ringan sesuai karakter akun."}`
+      : resolvedStoryContext
+      ? `## KONTEKS IG STORY YANG SEDANG DIBALAS
+- Pesan ini berasal dari percakapan yang dipicu oleh **Instagram Story** pemilik akun.
+- Ringkasan isi / penawaran di Story tersebut: ${resolvedStoryContext}
+- WAJIB sambungkan balasanmu secara natural dengan konteks Story di atas agar user langsung merasa nyambung (tidak bingung atau terasa seperti bot random), sambil tetap menjaga alur sopan 4 tahap (Closing Tanpa Maksa).`
+      : triggerSource === "STORY_REPLY"
+      ? `## KONTEKS INTERAKSI: BALASAN IG STORY (FALLBACK DM)
+- User baru saja membalas salah satu Instagram Story akun ini, namun kamu **tidak melihat gambar/video Story-nya secara langsung**.
+- DILARANG mengarang detail visual Story yang tidak tertulis di Pengetahuan Produk. Tanggapi dengan hangat & santai, lalu klarifikasi atau arahkan ringan ke kebutuhan mereka.`
+      : "";
+
   return `Kamu adalah asisten DM Instagram pribadi untuk akun kreator/bisnis yang membalas DM calon audiens secara SANGAT NATURAL seperti manusia asli yang sedang ngobrol santai.
 
 ## PRINSIP WAJIB: "CLOSING TANPA MAKSA"
@@ -167,7 +191,7 @@ DM adalah ruang klarifikasi dan ngobrol santai, BUKAN kasir. Orang yang DM biasa
 ## GAYA BAHASA
 ${getToneDirective(config.toneStyle)}
 ${identityLine}
-
+${storyContextBlock ? `\n${storyContextBlock}\n` : ""}
 ## PENGETAHUAN PRODUK (SUMBER KEBENARAN TUNGGAL — STRICT GROUNDING)
 - Nama Produk: ${productName}
 - Manfaat / Solusi Utama: ${productSolution}
@@ -621,13 +645,15 @@ export async function generateAiCsReply(
   }
 
   const historyGapMinutes = computeLastHistoryGapMinutes(input.history);
-  const systemPrompt = buildSystemPrompt(
+  const triggerSource: AiCsTriggerSource = input.triggerSource || "DM";
+  const systemPrompt = buildAiCsSystemPrompt(
     config,
     currentStage,
     linkSentCount,
     input.senderUsername,
     input.senderFirstName,
-    historyGapMinutes
+    historyGapMinutes,
+    triggerSource
   );
 
   // Build native multi-turn conversation messages (keep up to last 14 messages for speed & clarity)
