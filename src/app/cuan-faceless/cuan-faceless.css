@@ -8,7 +8,17 @@
 @import "@fontsource/space-grotesk/600.css";
 @import "@fontsource/space-grotesk/700.css";
 
-html:has(.cf-outer-bg) {
+html:has(.cf-outer-bg),
+html:has(.cf-outer-bg) body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  overscroll-behavior-x: none;
+  background-color: #EEF0F4;
   scroll-behavior: smooth;
 }
 
@@ -37,7 +47,24 @@ html:has(.cf-outer-bg) {
 }
 
 .cf-outer-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  overscroll-behavior-x: none;
+  scroll-behavior: smooth;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: auto;
   background-color: #EEF0F4;
+}
+
+.cf-outer-bg img {
+  -webkit-user-drag: none;
 }
 
 .cf-heading-shadow {

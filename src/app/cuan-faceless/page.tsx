@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import "./cuan-faceless.css";
 import { CuanFacelessNavbar } from "./CuanFacelessNavbar";
+import { CuanFacelessScrollContainer } from "./CuanFacelessScrollContainer";
 import { PromoCountdownCard } from "./PromoCountdownCard";
 import { getPricingPackagesAction } from "@/app/actions/pengaturan";
 import { INITIAL_PACKAGES, mergePricingConfig } from "@/lib/pricing-packages";
@@ -115,9 +116,9 @@ export default async function CuanFacelessLandingPage() {
       : `Rp ${plrPackage.price.toLocaleString("id-ID")}`;
 
   return (
-    <div className="cf-outer-bg cf-font-body w-full min-h-screen flex justify-center -mt-16 -mb-1 text-[#272D39] selection:bg-[#DCE888] selection:text-[#272D39]">
+    <CuanFacelessScrollContainer>
       {/* Centered Canvas Container (Lebar Tetap 680px dengan Grid Background #F9FAF6) */}
-      <div className="cf-grid-bg w-full max-w-[680px] min-h-screen border-x border-[#272D39]/15 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
+      <div className="cf-grid-bg mx-auto w-full max-w-[680px] min-h-full border-x border-[#272D39]/15 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
         {/* Sticky Top Navbar Inside Canvas */}
         <CuanFacelessNavbar />
 
@@ -1476,6 +1477,6 @@ export default async function CuanFacelessLandingPage() {
           </div>
         </footer>
       </div>
-    </div>
+    </CuanFacelessScrollContainer>
   );
 }
