@@ -40,6 +40,13 @@ export const metadata: Metadata = {
 
 const CHECKOUT_HREF = "/checkout?type=PRO_BOOK_PRO";
 
+const HERO_TRUST_ITEMS = [
+  "Sekali bayar",
+  "Akses selamanya",
+  "Free update",
+  "Free bimbingan",
+] as const;
+
 function OliveCheckCircle({ className = "" }: { className?: string }) {
   return (
     <span
@@ -165,20 +172,17 @@ export default async function CuanFacelessLandingPage() {
               </a>
             </div>
 
-            {/* Dashed Trust Bar */}
-            <div className="cf-dashed-box w-full mt-7 px-4 sm:px-6 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
-                <OliveCheckCircle />
-                <span>Sekali bayar</span>
-              </div>
-              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
-                <OliveCheckCircle />
-                <span>Akses selamanya</span>
-              </div>
-              <div className="inline-flex items-center gap-2 text-[13.5px] sm:text-[15px] font-medium text-[#272D39]">
-                <OliveCheckCircle />
-                <span>Free update &amp; bimbingan</span>
-              </div>
+            {/* Dashed Trust Bar (Grid 2x2 di Mobile, 1 Baris Rapi di Desktop) */}
+            <div className="cf-dashed-box w-full mt-7 px-3.5 sm:px-5 py-3.5 sm:py-4 grid grid-cols-2 sm:flex sm:flex-nowrap sm:items-center sm:justify-between gap-x-2.5 sm:gap-x-3 gap-y-2.5">
+              {HERO_TRUST_ITEMS.map((label) => (
+                <div
+                  key={label}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-[14.5px] font-medium text-[#272D39] whitespace-nowrap"
+                >
+                  <OliveCheckCircle />
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
           </section>
 
