@@ -383,10 +383,10 @@ export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
               className="pv-holder-slot absolute left-1/2 top-[6px] -translate-x-1/2 w-[30px] h-[6px] rounded-[4px]"
             />
 
-            {/* Tilted RUANG CREATIVE MUSLIM Brand Sticker replacing Claude Spark */}
+            {/* Tilted RUANG CREATIVE MUSLIM Brand Sticker positioned below header strip so "ID" stays clearly visible */}
             <div
               aria-hidden="true"
-              className="absolute -right-[11px] top-[28px] z-20 w-[36px] h-[36px] rounded-[9px] bg-[#DDF000] rotate-[14deg] shadow-[0_3px_0_#282E3B] overflow-hidden border-[1.75px] border-[#272D39] pointer-events-none"
+              className="absolute -right-[11px] top-[47px] z-20 w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-[9px] bg-[#DDF000] rotate-[14deg] shadow-[0_3px_0_#282E3B] overflow-hidden border-[1.75px] border-[#272D39] pointer-events-none"
             >
               <img
                 src="/preview/rcm-logo.png"
@@ -398,16 +398,16 @@ export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
 
             {/* Inner Crisp White ID Card */}
             <div className="w-full rounded-[10px] bg-white overflow-hidden text-left">
-              {/* Brand Olive Header Strip with RUANG CREATIVE MUSLIM logo + rcm ID */}
-              <div className="flex items-center gap-[5px] px-[7px] py-[5px] bg-[#768D32] text-white text-[11px] font-extrabold tracking-[-0.01em] leading-none">
+              {/* Brand Olive Header Strip with RUANG CREATIVE MUSLIM logo + Founder ID */}
+              <div className="flex items-center gap-[4px] sm:gap-[5px] px-[6px] sm:px-[7px] py-[5px] bg-[#768D32] text-white text-[10px] sm:text-[11px] font-extrabold tracking-[-0.015em] leading-none">
                 <img
                   src="/preview/rcm-logo.png"
                   alt="Logo ruangcreativemuslim"
                   draggable={false}
-                  className="w-[17px] h-[17px] rounded-[4px] object-cover shrink-0 border border-black/20 select-none"
+                  className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] rounded-[4px] object-cover shrink-0 border border-black/20 select-none"
                 />
-                <span className="truncate">rcm</span>
-                <em className="ml-auto not-italic text-[9px] tracking-[0.14em] text-[#DCE888]">
+                <span className="truncate">Founder</span>
+                <em className="ml-auto shrink-0 not-italic text-[8.5px] sm:text-[9px] tracking-[0.14em] text-[#DCE888]">
                   ID
                 </em>
               </div>

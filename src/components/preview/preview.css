@@ -20,17 +20,28 @@ html.dark .preview-outer-bg {
   background-color: #0d0f13;
 }
 
-/* Inner centered dot-grid canvas (#F9FAF6 light / #14161B dark) */
+/* Inner centered square-box grid canvas (#F9FAF6 light / #14161B dark matching cuan-faceless) */
 .preview-canvas-bg {
   background-color: #f9faf6;
-  background-image: radial-gradient(rgba(39, 45, 57, 0.145) 1.15px, transparent 1.4px);
-  background-size: 22px 22px;
-  background-position: center top;
+  background-image:
+    linear-gradient(to right, rgba(39, 45, 57, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(39, 45, 57, 0.06) 1px, transparent 1px);
+  background-size: calc(100% / 14) 28px;
+  background-position: -1px 0;
+}
+
+@media (min-width: 640px) {
+  .preview-canvas-bg {
+    background-size: calc(100% / 18) 27.75px;
+    background-position: -1px 0;
+  }
 }
 
 html.dark .preview-canvas-bg {
   background-color: #14161b;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.115) 1.1px, transparent 1.4px);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
 }
 
 /* Matte dark slate holder matching cuan-faceless (#272D39, no dot grid) */

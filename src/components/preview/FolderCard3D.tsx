@@ -205,16 +205,16 @@ export function FolderCard3D({
         )
       )}
 
-      {/* Front Folder Flap (taller reference proportion + concise count style ala dmvtkn) */}
+      {/* Front Folder Flap (taller reference proportion + single-line mobile titles) */}
       <div
         style={{
           background: palette.bodyGradient,
           borderColor: palette.border,
         }}
-        className="pv-folder-flap relative z-10 -mt-[12px] min-h-[112px] sm:min-h-[122px] rounded-[14px] border p-4 sm:p-4.5 flex flex-col justify-end text-left text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.28)]"
+        className="pv-folder-flap relative z-10 -mt-[12px] min-h-[112px] sm:min-h-[122px] rounded-[14px] border px-3 sm:px-4 pt-4 pb-3.5 sm:pb-4.5 flex flex-col justify-end text-left text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.28)]"
       >
         <div className="flex items-center justify-between gap-1">
-          <h3 className="text-[15px] sm:text-[16px] font-extrabold tracking-tight leading-snug">
+          <h3 className="text-[clamp(11.5px,3.1vw,15.5px)] sm:text-[15.5px] font-extrabold tracking-[-0.025em] sm:tracking-tight leading-snug whitespace-nowrap">
             {card.title}
           </h3>
           {!isPublicLocked && (
@@ -223,7 +223,7 @@ export function FolderCard3D({
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11.5px] sm:text-[12px] font-medium leading-snug text-white/85 truncate">
+        <p className="mt-1 text-[11px] sm:text-[12px] font-medium leading-snug text-white/85 truncate">
           {summaryText}
         </p>
       </div>
