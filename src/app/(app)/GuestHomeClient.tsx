@@ -16,7 +16,9 @@ import { LanyardNameTag } from "@/components/preview/LanyardNameTag";
 import { FigmaSelectionOverlay } from "@/components/preview/FigmaSelectionOverlay";
 import { FolderCard3D } from "@/components/preview/FolderCard3D";
 import { NavbarUserControls } from "@/components/layout/NavbarUserControls";
+import { GuestSocialFooterContent } from "@/components/layout/Footer";
 import { PricingPackagesSection } from "@/components/pricing/PricingPackagesSection";
+import { LockedViewportScrollContainer } from "@/components/ui/LockedViewportScrollContainer";
 
 interface BubblePhase {
   text: string;
@@ -108,6 +110,7 @@ function GuestHomeContent({
       .catch(() => {});
   }, []);
 
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const defaultSelRef = useRef<HTMLSpanElement | null>(null);
   const lanyardHolderRef = useRef<HTMLDivElement | null>(null);
@@ -233,18 +236,16 @@ function GuestHomeContent({
   }
 
   return (
-    <>
-      {/* Outer Clean Backdrop Outside Canvas (no grid, matches cuan-faceless #EEF0F4) */}
-      <div className="preview-outer-bg fixed inset-0 -z-20 pointer-events-none" />
-
-      {/* Centered Narrow Canvas Dot Grid Column Only (from viewport top past Footer) */}
-      <div className="preview-canvas-bg fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[500px] sm:border-x border-[#272D39]/15 dark:border-white/10 shadow-[0_0_40px_rgba(39,45,57,0.06)] -z-10 pointer-events-none" />
-
-      {/* Centered Compact Canvas (-mt-16 overrides RootLayout pt-16 since global Navbar returns null on guest /preview) */}
-      <div
-        ref={canvasWrapRef}
-        className="relative w-full max-w-[500px] mx-auto -mt-16 px-4 sm:px-6 pt-6 sm:pt-7 pb-10 flex flex-col gap-7 select-none"
-      >
+    <LockedViewportScrollContainer
+      externalRef={scrollContainerRef}
+      className="pv-guest-shell w-full"
+    >
+      {/* Centered 500px Rigid Box-Grid Canvas matching cuan-faceless lock structure */}
+      <div className="preview-canvas-bg mx-auto w-full max-w-[500px] min-h-full sm:border-x border-[#272D39]/15 dark:border-white/10 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
+        <div
+          ref={canvasWrapRef}
+          className="relative w-full px-4 sm:px-6 pt-6 sm:pt-7 pb-8 flex flex-col gap-7 select-none"
+        >
         {/* Dynamic Figma Selection Box */}
         <FigmaSelectionOverlay
           containerRef={canvasWrapRef}
@@ -333,7 +334,10 @@ function GuestHomeContent({
 
             {/* RIGHT COLUMN: Hanging Olive Lanyard Name Tag (clear strap above clip + elastic drag) */}
             <div className="relative z-20 self-start mr-0.5 sm:mr-0">
-              <LanyardNameTag holderRef={lanyardHolderRef} />
+              <LanyardNameTag
+                holderRef={lanyardHolderRef}
+                scrollContainerRef={scrollContainerRef}
+              />
             </div>
           </div>
         </section>
@@ -482,8 +486,10 @@ function GuestHomeContent({
             <ArrowUpRight className="w-4 h-4 shrink-0 text-[#272D39] opacity-85 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
           </Link>
         </section>
+        </div>
+        <GuestSocialFooterContent />
       </div>
-    </>
+    </LockedViewportScrollContainer>
   );
 }
 

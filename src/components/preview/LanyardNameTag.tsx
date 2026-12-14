@@ -7,14 +7,16 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 interface LanyardNameTagProps {
   /** Ref passed to FigmaSelectionOverlay so hovering highlights the ID holder. */
   holderRef?: React.RefObject<HTMLDivElement | null>;
+  /** Optional isolated scroll container ref (when root document scroll is locked). */
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 /**
  * Interactive two-pivot hanging lanyard ID badge matching dmvtkn's drop-in intro,
  * clip hinge articulation, non-click hover momentum impulse, damped pendulum physics,
- * and Ruang Ngonten orange brand styling.
+ * and Ruang Ngonten / cuan-faceless styling.
  */
-export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
+export function LanyardNameTag({ holderRef, scrollContainerRef }: LanyardNameTagProps) {
   const ayunRef = useRef<HTMLDivElement | null>(null);
   const gantungRef = useRef<HTMLDivElement | null>(null);
 
@@ -228,9 +230,12 @@ export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
     const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (prefersReduced) return;
 
-    let lastScrollY = window.scrollY;
+    const scrollEl = scrollContainerRef?.current ?? null;
+    const getScrollY = () => (scrollEl ? scrollEl.scrollTop : window.scrollY);
+    let lastScrollY = getScrollY();
+
     const handleScroll = () => {
-      const currentY = window.scrollY;
+      const currentY = getScrollY();
       const dy = currentY - lastScrollY;
       lastScrollY = currentY;
       if (isDraggingRef.current || dropStateRef.current === "falling") return;
@@ -243,9 +248,10 @@ export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
       startLoop();
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    const target: EventTarget = scrollEl ?? window;
+    target.addEventListener("scroll", handleScroll, { passive: true });
+    return () => target.removeEventListener("scroll", handleScroll);
+  }, [scrollContainerRef]);
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDraggingRef.current || e.pointerType === "touch" || dropStateRef.current === "falling") {
@@ -359,6 +365,7 @@ export function LanyardNameTag({ holderRef }: LanyardNameTagProps) {
           <div
             ref={holderRef}
             data-sel-item="true"
+            data-lanyard-drag="true"
             tabIndex={0}
             role="button"
             aria-label="Kartu Nama Abu Harits - Tarik ke bawah atau samping untuk menggoyangkan"

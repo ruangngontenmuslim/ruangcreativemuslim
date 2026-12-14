@@ -11,6 +11,45 @@
   font-style: italic;
 }
 
+/* Rigid fixed-viewport scroll shell for guest homepage (prevents overscroll rubber-banding & horizontal wobble) */
+html:has(.pv-guest-shell),
+html:has(.pv-guest-shell) body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  overscroll-behavior-x: none;
+  scroll-behavior: smooth;
+}
+
+.pv-guest-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  overscroll-behavior-x: none;
+  scroll-behavior: smooth;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: auto;
+  background-color: #eef0f4;
+}
+
+html.dark .pv-guest-shell {
+  background-color: #0d0f13;
+}
+
+.pv-guest-shell img {
+  -webkit-user-drag: none;
+}
+
 /* Outer canvas backdrop outside the narrow centered column (matches cuan-faceless #EEF0F4) */
 .preview-outer-bg {
   background-color: #eef0f4;
