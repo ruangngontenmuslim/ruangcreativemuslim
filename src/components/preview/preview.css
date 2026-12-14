@@ -1,0 +1,163 @@
+@font-face {
+  font-family: "LibreBaskervilleLocal";
+  src: url("/fonts/LibreBaskerville-Italic.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+.pv-serif-italic {
+  font-family: "LibreBaskervilleLocal", Georgia, serif;
+  font-style: italic;
+}
+
+/* Outer canvas backdrop outside the narrow centered column (matches cuan-faceless #EEF0F4) */
+.preview-outer-bg {
+  background-color: #eef0f4;
+}
+
+html.dark .preview-outer-bg {
+  background-color: #0d0f13;
+}
+
+/* Inner centered dot-grid canvas (#F9FAF6 light / #14161B dark) */
+.preview-canvas-bg {
+  background-color: #f9faf6;
+  background-image: radial-gradient(rgba(39, 45, 57, 0.145) 1.15px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-position: center top;
+}
+
+html.dark .preview-canvas-bg {
+  background-color: #14161b;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.115) 1.1px, transparent 1.4px);
+}
+
+/* Matte dark slate holder matching cuan-faceless (#272D39, no dot grid) */
+.pv-holder-sleeve {
+  background-color: #272d39;
+}
+
+/* Brand Olive (#768D32) lanyard strap matching cuan-faceless accent theme */
+.pv-lanyard-strap {
+  background: #768d32;
+  box-shadow:
+    inset 3px 0 0 rgba(255, 255, 255, 0.2),
+    inset -3px 0 0 rgba(0, 0, 0, 0.16);
+}
+
+/* Clean Promo card matching cuan-faceless .cf-card without dot grid */
+.pv-promo-card {
+  background-color: #ffffff;
+  border: 2px solid #272d39;
+  border-radius: 18px;
+  box-shadow: 4px 6px 0 #282e3b;
+}
+
+html.dark .pv-promo-card {
+  background-color: #1c212b;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* Lime CTA button matching cuan-faceless .cf-cta-btn-card */
+.pv-cta-btn {
+  background-color: #dce888;
+  color: #272d39;
+  border: 2px solid #272d39;
+  box-shadow: 0 4px 0 #282e3b;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.pv-cta-btn:hover {
+  background-color: #e4ef96;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #282e3b;
+}
+
+.pv-cta-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #282e3b;
+}
+
+/* Holder top cutout slot matching canvas surface */
+.pv-holder-slot {
+  background-color: #f9faf6;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+html.dark .pv-holder-slot {
+  background-color: #14161b;
+}
+
+/* Caret blink for speech bubble */
+@keyframes pvCaretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.pv-caret {
+  animation: pvCaretBlink 1s step-end infinite;
+}
+
+/* Skeuomorphic 3D Folder card animations */
+.pv-folder-stage {
+  perspective: 820px;
+}
+
+.pv-folder-mini-card {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+}
+
+.pv-folder:hover .pv-mini-1,
+.pv-folder:focus-visible .pv-mini-1 {
+  transform: translate(-8px, -16px) rotate(-9deg);
+}
+
+.pv-folder:hover .pv-mini-2,
+.pv-folder:focus-visible .pv-mini-2 {
+  transform: translate(0px, -21px) rotate(1deg);
+}
+
+.pv-folder:hover .pv-mini-3,
+.pv-folder:focus-visible .pv-mini-3 {
+  transform: translate(8px, -15px) rotate(9deg);
+}
+
+.pv-folder-flap {
+  transform-origin: bottom center;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease;
+}
+
+.pv-folder:hover .pv-folder-flap,
+.pv-folder:focus-visible .pv-folder-flap {
+  transform: rotateX(-16deg) translateY(1px);
+}
+
+/* Barcode pattern on Name Tag ID (matching dmvtkn multi-width stripe rhythm) */
+.pv-barcode {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #1e1e1e 0 1.5px,
+    transparent 1.5px 3px,
+    #1e1e1e 3px 5px,
+    transparent 5px 6.5px,
+    #1e1e1e 6.5px 7.2px,
+    transparent 7.2px 9.5px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-cursor-a,
+  .pv-cursor-b {
+    animation: none;
+  }
+}

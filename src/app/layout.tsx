@@ -41,12 +41,14 @@ export default async function RootLayout({
   let memberCount = 0;
   let userRole = "USER";
   let badgeName = "FREE";
+  let isLoggedIn = false;
   try {
     const [fetchedMemberCount, session] = await Promise.all([
       getCachedMemberCount(),
       auth()
     ]);
     memberCount = fetchedMemberCount;
+    isLoggedIn = !!session?.user;
     if (session?.user?.id) {
       const [dbUser, userOrders] = await Promise.all([
         getCachedAppUser(session.user.id),
@@ -101,12 +103,17 @@ export default async function RootLayout({
               </Suspense>
               <div className="w-full min-h-screen min-h-dvh flex flex-col relative overscroll-none">
                 <Suspense>
-                  <Navbar memberCount={memberCount.toString()} userRole={userRole} badgeName={badgeName} />
+                  <Navbar
+                    memberCount={memberCount.toString()}
+                    userRole={userRole}
+                    badgeName={badgeName}
+                    isLoggedIn={isLoggedIn}
+                  />
                 </Suspense>
                 <main className="flex-1 flex flex-col pt-16 md:pt-16 pb-1 overscroll-none">
                   {children}
                 </main>
-                <Footer />
+                <Footer isLoggedIn={isLoggedIn} />
               </div>
 
             <Toaster 

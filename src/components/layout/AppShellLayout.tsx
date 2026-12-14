@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import useSWR, { preload } from "swr";
 import { getDashboardDataAction } from "@/app/actions/dashboard";
 import { getPengaturanDataAction } from "@/app/actions/pengaturan";
@@ -183,6 +184,21 @@ const RISET_TOOLS = [
   { href: "/ruang-riset?platform=facebook", label: "Facebook Riset", icon: FacebookIcon, platformKey: "facebook" },
 ];
 
+function AppShellSearchSync({
+  onSync,
+}: {
+  onSync: (pricing: boolean, guest: boolean) => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    onSync(
+      searchParams?.get("pricing") === "true",
+      searchParams?.get("mode") === "guest"
+    );
+  }, [searchParams, onSync]);
+  return null;
+}
+
 export default function AppShellLayout({
   children,
   hasBlueprint,
@@ -217,7 +233,38 @@ export default function AppShellLayout({
   const activeHasBlueprint = hasBlueprint || !!blueprintData?.aiResult || !!blueprintData;
   const [blueprintModal, setBlueprintModal] = useState<{ isOpen: boolean; toolName?: string }>({ isOpen: false });
   const [activeMaintConfig, setActiveMaintConfig] = useState<MaintenanceConfig | null>(maintenanceConfig ?? null);
+  const { data: session, status } = useSession();
+  const isAuthenticated = status === "loading" ? isLoggedIn : !!session?.user;
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
+  const [isHomePricing, setIsHomePricing] = useState(false);
+  const [isHomeModeGuest, setIsHomeModeGuest] = useState(false);
+
+  const handleSearchSync = useCallback((pricing: boolean, guest: boolean) => {
+    setIsHomePricing(pricing);
+    setIsHomeModeGuest(guest);
+  }, []);
+
+  useEffect(() => {
+    const syncUrlState = () => {
+      if (typeof window !== "undefined") {
+        const sp = new URLSearchParams(window.location.search);
+        setIsHomePricing(sp.get("pricing") === "true");
+        setIsHomeModeGuest(sp.get("mode") === "guest");
+      }
+    };
+    syncUrlState();
+    const onPricing = (e: any) => {
+      if (typeof e.detail === "boolean") setIsHomePricing(e.detail);
+    };
+    window.addEventListener("pricing-change", onPricing);
+    window.addEventListener("popstate", syncUrlState);
+    window.addEventListener("app-shallow-navigate", syncUrlState);
+    return () => {
+      window.removeEventListener("pricing-change", onPricing);
+      window.removeEventListener("popstate", syncUrlState);
+      window.removeEventListener("app-shallow-navigate", syncUrlState);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const handleSidebarVisibility = (e: any) => {
@@ -366,7 +413,10 @@ export default function AppShellLayout({
     }
   };
 
-  const isHomepage = activePath === "/" || activePath === "";
+  const isHomeRoute = activePath === "/" || activePath === "";
+  const isGuestHomeHub =
+    isHomeRoute && !isHomePricing && (!isAuthenticated || isHomeModeGuest);
+  const isHomepage = isHomeRoute;
   const isEbookDetail =
     activePath.startsWith("/ruang-belajar/") &&
     activePath !== "/ruang-belajar" &&
@@ -510,9 +560,14 @@ export default function AppShellLayout({
 
   return (
     <div className="flex flex-1 w-full relative">
-      {/* FLOATING SIDEBAR (DESKTOP) */}
+      <Suspense fallback={null}>
+        <AppShellSearchSync onSync={handleSearchSync} />
+      </Suspense>
+
+      {/* FLOATING SIDEBAR (DESKTOP) — hidden cleanly on guest homepage hub */}
+      {!isGuestHomeHub && (
       <aside
-        className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 z-[60] bg-white/90 dark:bg-[#141B31]/90 backdrop-blur-xl border border-gray-200 dark:border-[#2C3246] shadow-2xl rounded-2xl flex-col transition-all duration-300 ease-in-out ${
+        className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 z-[60] backdrop-blur-xl rounded-2xl flex-col transition-all duration-300 ease-in-out bg-white/90 dark:bg-[#141B31]/90 border border-gray-200 dark:border-[#2C3246] shadow-2xl ${
           isSidebarHidden
             ? "-translate-x-32 opacity-0 pointer-events-none"
             : "translate-x-0 opacity-100"
@@ -647,8 +702,10 @@ export default function AppShellLayout({
           </div>
         )}
       </aside>
+      )}
 
-      {/* MOBILE DRAWER */}
+      {/* MOBILE DRAWER — hidden cleanly on guest homepage hub */}
+      {!isGuestHomeHub && (
       <>
         {isOpen && (
           <div
@@ -658,7 +715,7 @@ export default function AppShellLayout({
         )}
 
         <aside
-          className={`fixed top-0 bottom-0 left-0 z-[80] w-[260px] bg-white dark:bg-[#141B31] border-r border-gray-200 dark:border-[#2C3246] transition-transform duration-300 ease-in-out md:hidden flex flex-col ${
+          className={`fixed top-0 bottom-0 left-0 z-[80] w-[260px] transition-transform duration-300 ease-in-out md:hidden flex flex-col bg-white dark:bg-[#141B31] border-r border-gray-200 dark:border-[#2C3246] ${
             isOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -781,6 +838,7 @@ export default function AppShellLayout({
           )}
         </aside>
       </>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 w-full flex flex-col transition-all duration-300">

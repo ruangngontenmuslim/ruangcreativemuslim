@@ -1,10 +1,17 @@
 import HomePageClient from "./HomePageClient";
+import GuestHomeClient from "./GuestHomeClient";
 import { getPricingPackagesAction } from "@/app/actions/pengaturan";
 import { getHomepageCardsAction } from "@/app/actions/adminSettings";
 import { Metadata } from "next";
 import { auth } from "@/auth";
 import { isAdminEmail } from "@/lib/admin";
-import { getCachedAppUser } from "@/lib/cache";
+import {
+  getCachedAppUser,
+  getCachedEbookCount,
+  getCachedMemberCount,
+  getCachedUserOrders,
+} from "@/lib/cache";
+import { computeUserSubscriptionStatus } from "@/lib/subscription-utils";
 import { verifyPayment } from "@/app/actions/payment";
 import prisma from "@/lib/prisma";
 import { redirect } from "next/navigation";
@@ -14,7 +21,7 @@ export const metadata: Metadata = {
   description: "Platform belajar ngonten faceless dan sistem tools AI terlengkap.",
 };
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function Page(props: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -53,22 +60,57 @@ export default async function Page(props: {
     }
   }
 
-  const [pricingConfig, homepageCards, session] = await Promise.all([
+  const [pricingConfig, homepageCards, session, memberCount, ebookCount] = await Promise.all([
     getPricingPackagesAction(),
     getHomepageCardsAction(),
     auth(),
+    getCachedMemberCount().catch(() => 0),
+    getCachedEbookCount().catch(() => 0),
   ]);
 
+  const isLoggedIn = !!session?.user;
+  const isGuestModeParam = searchParams?.mode === "guest";
+  const showGuestRedesign = !isLoggedIn || isGuestModeParam;
+
   let isAdmin = false;
+  let userRole = "USER";
+  let badgeName = "FREE";
+
   if (session?.user?.email) {
     if (isAdminEmail(session.user.email)) {
       isAdmin = true;
-    } else if (session?.user?.id) {
+      userRole = "ADMIN";
+    }
+    if (session?.user?.id) {
       try {
-        const dbUser = await getCachedAppUser(session.user.id);
-        isAdmin = dbUser?.role === "ADMIN";
+        const [dbUser, userOrders] = await Promise.all([
+          getCachedAppUser(session.user.id),
+          getCachedUserOrders(session.user.id),
+        ]);
+        if (dbUser) {
+          const subStatus = computeUserSubscriptionStatus(dbUser, userOrders);
+          isAdmin = isAdmin || subStatus.isAdmin;
+          userRole = subStatus.isAdmin ? "ADMIN" : subStatus.isPro ? "PRO" : "USER";
+          badgeName = subStatus.badgeName;
+        }
       } catch {}
     }
+  }
+
+  if (showGuestRedesign) {
+    return (
+      <GuestHomeClient
+        initialPricingConfig={pricingConfig}
+        initialCards={homepageCards}
+        initialIsAdmin={isAdmin}
+        memberCount={memberCount.toString()}
+        ebookCount={ebookCount}
+        userRole={userRole}
+        badgeName={badgeName}
+        forceGuestMode={isLoggedIn && isGuestModeParam}
+        isModeGuestParam={isGuestModeParam}
+      />
+    );
   }
 
   return (

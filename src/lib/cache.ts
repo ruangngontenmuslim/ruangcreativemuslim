@@ -113,6 +113,21 @@ export const getCachedMemberCount = unstable_cache(
   { revalidate: 3600, tags: ['global-stats'] }
 );
 
+export const getCachedEbookCount = unstable_cache(
+  async () => {
+    try {
+      return await prisma.digitalProduct.count({
+        where: { isActive: true },
+      });
+    } catch (e) {
+      console.error("Failed to fetch ebook count:", e);
+      return 0;
+    }
+  },
+  ['active-ebook-count'],
+  { revalidate: 3600, tags: ['ebook-catalog'] }
+);
+
 export const getCachedAppUser = unstable_cache(
   async (userId: string) => {
     try {
