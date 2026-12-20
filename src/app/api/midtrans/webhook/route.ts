@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag, revalidatePath } from "next/cache";
+import { invalidatePaymentCaches } from "@/lib/server/paymentRevalidation";
 import { coreApi } from "@/lib/midtrans";
 import prisma from "@/lib/prisma";
 import { calculateSubscriptionFulfillment } from "@/lib/subscription-utils";
@@ -60,7 +60,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Only process if it was pending and became success
-    if (order.status !== "SUCCESS" && finalStatus === "SUCCESS") {
+    const didTransitionToSuccess = order.status !== "SUCCESS" && finalStatus === "SUCCESS";
+    let didUpdateNonSuccess = false;
+    if (didTransitionToSuccess) {
       await prisma.$transaction(async (tx) => {
         // Atomic compare-and-swap: guarantees fulfillment executes exactly once
         const claimResult = await tx.order.updateMany({
@@ -189,38 +191,21 @@ export async function POST(req: NextRequest) {
       });
     } else if (order.status !== "SUCCESS") {
       // Just update status if failed/pending and order was not already completed
-      await prisma.order.update({
-        where: { id: orderId },
-        data: { status: finalStatus }
-      });
+      if (order.status !== finalStatus) {
+        await prisma.order.update({
+          where: { id: orderId },
+          data: { status: finalStatus }
+        });
+        didUpdateNonSuccess = true;
+      }
     }
 
-    try {
-      const tags = [
-        "admin-dashboard-stats",
-        "global-stats",
-        "user-ownership",
-        "user-orders",
-        "user-session",
-        "ebook-catalog",
-      ];
-      for (const t of tags) {
-        try {
-          (revalidateTag as any)(t);
-        } catch {}
-        try {
-          (revalidateTag as any)(t, { expire: 0 });
-        } catch {}
-      }
-      revalidatePath("/");
-      revalidatePath("/ruang-belajar");
-      revalidatePath("/ruang-ngonten");
-      revalidatePath("/ruang-riset");
-      revalidatePath("/ruang-automation");
-      revalidatePath("/pengaturan");
-      revalidatePath("/dashboard");
-    } catch (e) {
-      console.error("Failed to revalidate tags:", e);
+    if (didTransitionToSuccess || didUpdateNonSuccess) {
+      invalidatePaymentCaches({
+        source: "route",
+        status: finalStatus,
+        orderType: order.orderType,
+      });
     }
 
     return NextResponse.json({ success: true, status: finalStatus });

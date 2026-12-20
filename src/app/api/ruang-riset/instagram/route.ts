@@ -7,33 +7,7 @@ import {
 } from "@/app/(app)/ruang-riset/instagram/types";
 import { getResolvedRisetConfig, updateInstagramSessionStatus } from "@/lib/riset-config";
 import { verifyFeatureAccess, incrementFeatureUsage } from "@/lib/auth-checks";
-
-// In-memory cache (30 seconds debounce) to prevent double-click abuse while always ensuring fresh live data
-const RISET_CACHE_TTL_MS = 30 * 1000;
-const MAX_RISET_CACHE_SIZE = 40;
-const risetMemoryCache = new Map<
-  string,
-  {
-    expiresAt: number;
-    source: string;
-    profile: InstagramTargetProfile;
-    posts: InstagramPostItem[];
-  }
->();
-
-function pruneRisetCache() {
-  if (risetMemoryCache.size > MAX_RISET_CACHE_SIZE) {
-    const now = Date.now();
-    for (const [k, v] of risetMemoryCache.entries()) {
-      if (v.expiresAt <= now) risetMemoryCache.delete(k);
-    }
-    while (risetMemoryCache.size > MAX_RISET_CACHE_SIZE) {
-      const oldestKey = risetMemoryCache.keys().next().value;
-      if (oldestKey) risetMemoryCache.delete(oldestKey);
-      else break;
-    }
-  }
-}
+import { withSharedRisetCache } from "@/lib/server/risetCache";
 
 function toProxiedImageUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string") return "";
@@ -1146,129 +1120,115 @@ export async function POST(request: NextRequest) {
       .split("?")[0]
       .toLowerCase();
 
-    const recordSuccess = async () => {
-      if (access.featureId) {
-        await incrementFeatureUsage(userId, access.featureId);
-      }
-    };
-    const getRemainingQuota = () =>
-      access.isPro ? 9999 : Math.max(0, (access.remainingQuota ?? 1) - 1);
+    const cacheResult = await withSharedRisetCache<{
+      source: string;
+      profile: InstagramTargetProfile;
+      posts: InstagramPostItem[];
+    }>({
+      platform: "instagram",
+      key: `${cleanUsername}:limit=${requestedLimit}`,
+      forceRefresh,
+      isCacheable: (value) => Boolean(value.profile && value.posts.length > 0),
+      fetcher: async () => {
+        const cfg = await getResolvedRisetConfig();
 
-    if (!forceRefresh) {
-      const cached = risetMemoryCache.get(cleanUsername);
-      if (
-        cached &&
-        cached.expiresAt > Date.now() &&
-        cached.posts.length >= Math.min(requestedLimit, cached.profile.mediaCount)
-      ) {
-        return NextResponse.json({
-          success: true,
-          source: cached.source,
-          cached: true,
-          profile: cached.profile,
-          posts: cached.posts,
-          remainingQuota: access.isPro ? 9999 : access.remainingQuota,
-        });
-      }
-    }
+        // 1. Direct Instagram Graph API (for accounts connected in DB, e.g. @ruangngontenmuslim)
+        const directData = await fetchDirectInstagramApi(cleanUsername);
+        if (directData && directData.posts.length > 0) {
+          return {
+            ok: true,
+            data: {
+              source: "instagram_direct_api",
+              profile: directData.profile,
+              posts: directData.posts,
+            },
+          };
+        }
 
-    const cfg = await getResolvedRisetConfig();
+        // 2. Pilihan A: Server-side INSTAGRAM_SESSION_ID in .env (or AppSetting)
+        if (cfg.instagramSessionId) {
+          const sessionData = await fetchFromInstagramWebSession(
+            cleanUsername,
+            cfg.instagramSessionId,
+            requestedLimit
+          );
+          if (sessionData && sessionData.posts.length > 0) {
+            return {
+              ok: true,
+              data: {
+                source: "instagram_web_session",
+                profile: sessionData.profile,
+                posts: sessionData.posts,
+              },
+            };
+          }
+        }
 
-    // 1. Direct Instagram Graph API (for accounts connected in DB, e.g. @ruangngontenmuslim)
-    const directData = await fetchDirectInstagramApi(cleanUsername);
-    if (directData && directData.posts.length > 0) {
-      await recordSuccess();
-      pruneRisetCache();
-      risetMemoryCache.set(cleanUsername, {
-        expiresAt: Date.now() + RISET_CACHE_TTL_MS,
-        source: "instagram_direct_api",
-        profile: directData.profile,
-        posts: directData.posts,
-      });
-      return NextResponse.json({
-        success: true,
-        source: "instagram_direct_api",
-        profile: directData.profile,
-        posts: directData.posts,
-        remainingQuota: getRemainingQuota(),
-      });
-    }
+        // 3. Optional RapidAPI fallback if RAPIDAPI_KEY is in .env
+        if (cfg.rapidApiKey) {
+          const rapidData = await fetchFromRapidApiInstagramScraper(
+            cleanUsername,
+            cfg.rapidApiKey,
+            cfg.rapidApiHost
+          );
+          if (rapidData && rapidData.posts.length > 0) {
+            return {
+              ok: true,
+              data: {
+                source: "rapidapi_live_scraper",
+                profile: rapidData.profile,
+                posts: rapidData.posts,
+              },
+            };
+          }
+        }
 
-    // 2. Pilihan A: Server-side INSTAGRAM_SESSION_ID in .env (or AppSetting)
-    if (cfg.instagramSessionId) {
-      const sessionData = await fetchFromInstagramWebSession(
-        cleanUsername,
-        cfg.instagramSessionId,
-        requestedLimit
-      );
-      if (sessionData && sessionData.posts.length > 0) {
-        await recordSuccess();
-        pruneRisetCache();
-        risetMemoryCache.set(cleanUsername, {
-          expiresAt: Date.now() + RISET_CACHE_TTL_MS,
-          source: "instagram_web_session",
-          profile: sessionData.profile,
-          posts: sessionData.posts,
-        });
-        return NextResponse.json({
-          success: true,
-          source: "instagram_web_session",
-          profile: sessionData.profile,
-          posts: sessionData.posts,
-          remainingQuota: getRemainingQuota(),
-        });
-      }
-    }
+        // 4. Live Public Profile + Verified Shortcode Hydrator (Never invents fake Unsplash posts!)
+        const liveData = await fetchLivePublicProfileAndHydratedPosts(cleanUsername);
+        if (liveData) {
+          return {
+            ok: true,
+            data: {
+              source: "instagram_public_live",
+              profile: liveData.profile,
+              posts: liveData.posts,
+            },
+          };
+        }
 
-    // 3. Optional RapidAPI fallback if RAPIDAPI_KEY is in .env
-    if (cfg.rapidApiKey) {
-      const rapidData = await fetchFromRapidApiInstagramScraper(
-        cleanUsername,
-        cfg.rapidApiKey,
-        cfg.rapidApiHost
-      );
-      if (rapidData && rapidData.posts.length > 0) {
-        await recordSuccess();
-        pruneRisetCache();
-        risetMemoryCache.set(cleanUsername, {
-          expiresAt: Date.now() + RISET_CACHE_TTL_MS,
-          source: "rapidapi_live_scraper",
-          profile: rapidData.profile,
-          posts: rapidData.posts,
-        });
-        return NextResponse.json({
-          success: true,
-          source: "rapidapi_live_scraper",
-          profile: rapidData.profile,
-          posts: rapidData.posts,
-          remainingQuota: getRemainingQuota(),
-        });
-      }
-    }
-
-    // 4. Live Public Profile + Verified Shortcode Hydrator (Never invents fake Unsplash posts!)
-    const liveData = await fetchLivePublicProfileAndHydratedPosts(cleanUsername);
-    if (liveData) {
-      await recordSuccess();
-      return NextResponse.json({
-        success: true,
-        source: "instagram_public_live",
-        profile: liveData.profile,
-        posts: liveData.posts,
-        remainingQuota: getRemainingQuota(),
-      });
-    }
-
-    const isSessionExpired = cfg.sessionStatus === "EXPIRED";
-    return NextResponse.json(
-      {
-        error: isSessionExpired
-          ? `Gagal mengambil data akun @${cleanUsername}. Sesi scraping Instagram saat ini kadaluarsa / memerlukan pembaruan session ID oleh Admin.`
-          : `Akun @${cleanUsername} tidak ditemukan di Instagram atau bersifat Privat.`,
-        isSessionExpired,
+        const isSessionExpired = cfg.sessionStatus === "EXPIRED";
+        return {
+          ok: false,
+          status: 404,
+          body: {
+            error: isSessionExpired
+              ? `Gagal mengambil data akun @${cleanUsername}. Sesi scraping Instagram saat ini kadaluarsa / memerlukan pembaruan session ID oleh Admin.`
+              : `Akun @${cleanUsername} tidak ditemukan di Instagram atau bersifat Privat.`,
+            isSessionExpired,
+          },
+        };
       },
-      { status: 404 }
-    );
+    });
+
+    if (!cacheResult.ok) {
+      return NextResponse.json(cacheResult.body, { status: cacheResult.status });
+    }
+
+    if (access.featureId) {
+      await incrementFeatureUsage(userId, access.featureId);
+    }
+    const remainingQuota = access.isPro
+      ? 9999
+      : Math.max(0, (access.remainingQuota ?? 1) - 1);
+
+    return NextResponse.json({
+      success: true,
+      source: cacheResult.data.source,
+      cached: cacheResult.cached,
+      profile: cacheResult.data.profile,
+      posts: cacheResult.data.posts,
+      remainingQuota,
+    });
   } catch (error: any) {
     console.error("Error in /api/ruang-riset/instagram:", error);
     return NextResponse.json(

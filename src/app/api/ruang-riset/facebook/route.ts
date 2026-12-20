@@ -5,33 +5,10 @@ import {
   FacebookUserProfile,
   FacebookPostItem,
 } from "@/app/(app)/ruang-riset/facebook/types";
+import { withSharedRisetCache } from "@/lib/server/risetCache";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-interface CacheEntry {
-  profile: FacebookUserProfile;
-  posts: FacebookPostItem[];
-  expiresAt: number;
-}
-
-const fbCache = new Map<string, CacheEntry>();
-const CACHE_TTL_MS = 30 * 1000; // 30 seconds debounce (ensures live real-time data)
-const MAX_FB_CACHE_SIZE = 40;
-
-function pruneFbCache() {
-  if (fbCache.size > MAX_FB_CACHE_SIZE) {
-    const now = Date.now();
-    for (const [k, v] of fbCache.entries()) {
-      if (v.expiresAt <= now) fbCache.delete(k);
-    }
-    while (fbCache.size > MAX_FB_CACHE_SIZE) {
-      const oldestKey = fbCache.keys().next().value;
-      if (oldestKey) fbCache.delete(oldestKey);
-      else break;
-    }
-  }
-}
 
 const DESKTOP_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -340,23 +317,18 @@ async function handleFacebookResearchRequest(
   }
 
   const cacheKey = handle.toLowerCase();
-  if (!forceRefresh) {
-    const cached = fbCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now() && cached.posts.length > 0) {
-      if (access.featureId) {
-        await incrementFeatureUsage(userId, access.featureId);
-      }
-      return NextResponse.json({
-        profile: cached.profile,
-        posts: cached.posts,
-        cached: true,
-        remainingQuota: access.isPro ? 9999 : access.remainingQuota,
-      });
-    }
-  }
 
   try {
-    const pluginPageUrl = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
+    const cacheResult = await withSharedRisetCache<{
+      profile: FacebookUserProfile;
+      posts: FacebookPostItem[];
+    }>({
+      platform: "facebook",
+      key: cacheKey,
+      forceRefresh,
+      isCacheable: (value) => Boolean(value.profile && value.posts.length > 0),
+      fetcher: async () => {
+        const pluginPageUrl = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
       `https://www.facebook.com/${handle}`
     )}&tabs=timeline&width=500&height=800`;
 
@@ -1094,12 +1066,13 @@ async function handleFacebookResearchRequest(
     );
 
     if (allPosts.length === 0 && !profileUser && !pluginNameMatch) {
-      return NextResponse.json(
-        {
+      return {
+        ok: false,
+        status: 404,
+        body: {
           error: `Halaman Facebook "@${handle}" tidak ditemukan atau bersifat privat. Pastikan memasukkan username halaman publik yang benar.`,
         },
-        { status: 404 }
-      );
+      };
     }
 
     // Calculate averages & Outlier scores
@@ -1191,13 +1164,18 @@ async function handleFacebookResearchRequest(
       topOutlierMultiplier,
     };
 
-    if (finalizedPosts.length > 0) {
-      pruneFbCache();
-      fbCache.set(cacheKey, {
-        profile,
-        posts: finalizedPosts,
-        expiresAt: Date.now() + CACHE_TTL_MS,
-      });
+        return {
+          ok: true,
+          data: {
+            profile,
+            posts: finalizedPosts,
+          },
+        };
+      },
+    });
+
+    if (!cacheResult.ok) {
+      return NextResponse.json(cacheResult.body, { status: cacheResult.status });
     }
 
     if (access.featureId) {
@@ -1206,8 +1184,9 @@ async function handleFacebookResearchRequest(
     const remainingQuota = access.isPro ? 9999 : Math.max(0, (access.remainingQuota ?? 1) - 1);
 
     return NextResponse.json({
-      profile,
-      posts: finalizedPosts,
+      profile: cacheResult.data.profile,
+      posts: cacheResult.data.posts,
+      cached: cacheResult.cached,
       remainingQuota,
     });
   } catch (err: any) {

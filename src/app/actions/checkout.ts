@@ -4,38 +4,18 @@ import { auth } from "@/auth";
 import { mergePricingConfig } from "@/lib/pricing-packages";
 import prisma from "@/lib/prisma";
 import { verifyPayment } from "@/app/actions/payment";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { invalidatePaymentCaches } from "@/lib/server/paymentRevalidation";
 import { attachLightweightCovers } from "@/lib/ebook-covers";
 import { getCachedUserOrders, getCachedUserOwnedProducts } from "@/lib/cache";
 import { computeUserSubscriptionStatus, resolveUserPackageBundledProductIds, isVoucherApplicable } from "@/lib/subscription-utils";
 
-export async function revalidateAfterPurchaseAction() {
+export async function revalidateAfterPurchaseAction(orderType?: string | null) {
   try {
-    const tags = [
-      "user-ownership",
-      "ebook-catalog",
-      "user-orders",
-      "user-session",
-      "admin-dashboard-stats",
-    ];
-    for (const tag of tags) {
-      try {
-        updateTag(tag);
-      } catch {}
-      try {
-        (revalidateTag as any)(tag);
-      } catch {}
-      try {
-        (revalidateTag as any)(tag, { expire: 0 });
-      } catch {}
-    }
-    revalidatePath("/ruang-belajar");
-    revalidatePath("/ruang-ngonten");
-    revalidatePath("/ruang-riset");
-    revalidatePath("/ruang-automation");
-    revalidatePath("/pengaturan");
-    revalidatePath("/dashboard");
-    revalidatePath("/");
+    invalidatePaymentCaches({
+      source: "action",
+      status: "SUCCESS",
+      orderType,
+    });
     return { success: true };
   } catch (e) {
     console.error("Revalidation error after purchase:", e);
@@ -445,8 +425,8 @@ export async function processFreeCheckoutClaimAction(data: {
       orderId = newOrder.id;
     }
 
-    // 5. Revalidasi cache tags
-    await revalidateAfterPurchaseAction();
+    // 5. Revalidasi cache tags secara selektif
+    await revalidateAfterPurchaseAction(product.productType || "EBOOK");
 
     return {
       success: true,

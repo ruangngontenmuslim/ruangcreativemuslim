@@ -3,32 +3,7 @@ import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { verifyFeatureAccess, incrementFeatureUsage } from "@/lib/auth-checks";
 import { YouTubeChannelProfile, YouTubeVideoItem } from "@/app/(app)/ruang-riset/youtube/types";
-
-// In-memory cache (30 seconds debounce) to prevent double-click abuse while always ensuring fresh live data
-const YOUTUBE_CACHE_TTL_MS = 30 * 1000;
-const MAX_YOUTUBE_CACHE_SIZE = 40;
-const youtubeMemoryCache = new Map<
-  string,
-  {
-    expiresAt: number;
-    profile: YouTubeChannelProfile;
-    videos: YouTubeVideoItem[];
-  }
->();
-
-function pruneYoutubeCache() {
-  if (youtubeMemoryCache.size > MAX_YOUTUBE_CACHE_SIZE) {
-    const now = Date.now();
-    for (const [k, v] of youtubeMemoryCache.entries()) {
-      if (v.expiresAt <= now) youtubeMemoryCache.delete(k);
-    }
-    while (youtubeMemoryCache.size > MAX_YOUTUBE_CACHE_SIZE) {
-      const oldestKey = youtubeMemoryCache.keys().next().value;
-      if (oldestKey) youtubeMemoryCache.delete(oldestKey);
-      else break;
-    }
-  }
-}
+import { withSharedRisetCache } from "@/lib/server/risetCache";
 
 /**
  * Ultra-fast JSON extractor for ytInitialData without regex backtracking on 3MB strings.
@@ -307,71 +282,67 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let targetHandle = cleanChannelHandle(rawInput);
-    let cacheKey = targetHandle.toLowerCase();
+    const initialHandle = cleanChannelHandle(rawInput);
+    const cacheKey = initialHandle.toLowerCase();
 
-    // Check memory cache
-    if (!forceRefresh) {
-      const cached = youtubeMemoryCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
-        if (access.featureId) {
-          await incrementFeatureUsage(userId, access.featureId);
-        }
-        return NextResponse.json({
-          source: "cache",
-          profile: cached.profile,
-          videos: cached.videos,
-          remainingQuota: access.isPro ? 9999 : access.remainingQuota,
-        });
-      }
-    }
+    const cacheResult = await withSharedRisetCache<{
+      profile: YouTubeChannelProfile;
+      videos: YouTubeVideoItem[];
+    }>({
+      platform: "youtube",
+      key: cacheKey,
+      forceRefresh,
+      isCacheable: (value) => Boolean(value.profile && value.videos.length > 0),
+      fetcher: async () => {
+        let targetHandle = initialHandle;
+        let baseUrl = `https://www.youtube.com/${targetHandle}`;
 
-    // Fetch Videos Tab and Shorts Tab in parallel
-    let baseUrl = `https://www.youtube.com/${targetHandle}`;
-
-    let [videosRes, shortsRes] = await Promise.all([
-      fetch(`${baseUrl}/videos`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
-      fetch(`${baseUrl}/shorts`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
-    ]);
-
-    // If initial handle fetch fails (e.g. 404 because user typed full channel name like "deddy corbuzier"),
-    // perform Smart Channel Search Resolution
-    if (!videosRes || !videosRes.ok) {
-      const resolvedHandle = await resolveChannelBySearch(rawInput);
-      if (resolvedHandle && resolvedHandle !== targetHandle) {
-        targetHandle = resolvedHandle;
-        cacheKey = targetHandle.toLowerCase();
-        baseUrl = `https://www.youtube.com/${targetHandle}`;
-
-        // Retry fetch with resolved handle
-        [videosRes, shortsRes] = await Promise.all([
+        let [videosRes, shortsRes] = await Promise.all([
           fetch(`${baseUrl}/videos`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
           fetch(`${baseUrl}/shorts`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
         ]);
-      }
-    }
 
-    if (!videosRes || !videosRes.ok) {
-      return NextResponse.json(
-        {
-          error: `Channel YouTube "${rawInput}" tidak ditemukan atau sedang tidak dapat diakses. Pastikan nama channel sudah benar (contoh: @corbuzier atau @kokbisa).`,
-        },
-        { status: 404 }
-      );
-    }
+        // If initial handle fetch fails (e.g. 404 because user typed full channel name like "deddy corbuzier"),
+        // perform Smart Channel Search Resolution
+        if (!videosRes || !videosRes.ok) {
+          const resolvedHandle = await resolveChannelBySearch(rawInput);
+          if (resolvedHandle && resolvedHandle !== targetHandle) {
+            targetHandle = resolvedHandle;
+            baseUrl = `https://www.youtube.com/${targetHandle}`;
 
-    const videosHtml = await videosRes.text();
-    const shortsHtml = shortsRes && shortsRes.ok ? await shortsRes.text() : "";
+            // Retry fetch with resolved handle
+            [videosRes, shortsRes] = await Promise.all([
+              fetch(`${baseUrl}/videos`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
+              fetch(`${baseUrl}/shorts`, { headers: STANDARD_HEADERS, cache: "no-store" }).catch(() => null),
+            ]);
+          }
+        }
 
-    // Parse ytInitialData from videos HTML
-    const videosData = parseYtInitialData(videosHtml);
+        if (!videosRes || !videosRes.ok) {
+          return {
+            ok: false,
+            status: 404,
+            body: {
+              error: `Channel YouTube "${rawInput}" tidak ditemukan atau sedang tidak dapat diakses. Pastikan nama channel sudah benar (contoh: @corbuzier atau @kokbisa).`,
+            },
+          };
+        }
 
-    if (!videosData) {
-      return NextResponse.json(
-        { error: "Gagal memproses data channel YouTube. Silakan coba kembali." },
-        { status: 502 }
-      );
-    }
+        const videosHtml = await videosRes.text();
+        const shortsHtml = shortsRes && shortsRes.ok ? await shortsRes.text() : "";
+
+        // Parse ytInitialData from videos HTML
+        const videosData = parseYtInitialData(videosHtml);
+
+        if (!videosData) {
+          return {
+            ok: false,
+            status: 502,
+            body: {
+              error: "Gagal memproses data channel YouTube. Silakan coba kembali.",
+            },
+          };
+        }
 
     // Extract Channel Profile
     const channelMeta = videosData?.metadata?.channelMetadataRenderer || {};
@@ -603,12 +574,13 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsedVideos.length === 0) {
-      return NextResponse.json(
-        {
+      return {
+        ok: false,
+        status: 404,
+        body: {
           error: "Channel ditemukan namun belum memiliki video publik yang dapat dianalisis.",
         },
-        { status: 404 }
-      );
+      };
     }
 
     // 3. Optional: Enrich with YouTube Data API v3 statistics & snippet if YOUTUBE_API_KEY is available
@@ -727,13 +699,19 @@ export async function POST(request: NextRequest) {
     channelProfile.averageLikes = averageLikes;
     channelProfile.averageEngagementRate = avgER;
 
-    // Cache the enriched result (short debounce for live data)
-    pruneYoutubeCache();
-    youtubeMemoryCache.set(cacheKey, {
-      expiresAt: Date.now() + YOUTUBE_CACHE_TTL_MS,
-      profile: channelProfile,
-      videos: enrichedVideos,
+        return {
+          ok: true,
+          data: {
+            profile: channelProfile,
+            videos: enrichedVideos,
+          },
+        };
+      },
     });
+
+    if (!cacheResult.ok) {
+      return NextResponse.json(cacheResult.body, { status: cacheResult.status });
+    }
 
     if (access.featureId) {
       await incrementFeatureUsage(userId, access.featureId);
@@ -741,9 +719,10 @@ export async function POST(request: NextRequest) {
     const remainingQuota = access.isPro ? 9999 : Math.max(0, (access.remainingQuota ?? 1) - 1);
 
     return NextResponse.json({
-      source: "live",
-      profile: channelProfile,
-      videos: enrichedVideos,
+      source: cacheResult.cached ? "cache" : "live",
+      cached: cacheResult.cached,
+      profile: cacheResult.data.profile,
+      videos: cacheResult.data.videos,
       remainingQuota,
     });
   } catch (error: any) {

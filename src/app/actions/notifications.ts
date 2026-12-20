@@ -1,8 +1,69 @@
 "use server";
 
+import { unstable_cache } from "next/cache";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin";
+
+function toIsoTimestamp(value: Date | string | null | undefined, fallback?: Date | string): string {
+  const raw = value || fallback;
+  if (!raw) return new Date().toISOString();
+  return typeof raw === "string" ? raw : raw.toISOString();
+}
+
+const getCachedAdminRecentOrdersForNotif = unstable_cache(
+  async () => {
+    return prisma.order.findMany({
+      take: 20,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, image: true },
+        },
+        product: {
+          select: { id: true, title: true, slug: true },
+        },
+      },
+    });
+  },
+  ["notif-admin-recent-orders"],
+  { revalidate: 60, tags: ["admin-dashboard-stats"] }
+);
+
+const getCachedUserOrdersForNotif = unstable_cache(
+  async (userId: string) => {
+    return prisma.order.findMany({
+      where: { userId },
+      take: 10,
+      orderBy: { createdAt: "desc" },
+      include: {
+        product: {
+          select: { id: true, title: true, slug: true },
+        },
+      },
+    });
+  },
+  ["notif-user-recent-orders"],
+  { revalidate: 60, tags: ["user-orders"] }
+);
+
+const getCachedLatestProductsForNotif = unstable_cache(
+  async () => {
+    return prisma.digitalProduct.findMany({
+      where: { isActive: true },
+      take: 6,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        createdAt: true,
+      },
+    });
+  },
+  ["notif-latest-products"],
+  { revalidate: 1800, tags: ["ebook-catalog"] }
+);
 
 export interface AppNotification {
   id: string;
@@ -36,19 +97,8 @@ export async function getNotificationsAction(): Promise<{
       (session.user as any).role === "ADMIN";
 
     if (isAdmin) {
-      // ADMIN NOTIFICATIONS: Track new orders and purchases
-      const recentOrders = await prisma.order.findMany({
-        take: 20,
-        orderBy: { createdAt: "desc" },
-        include: {
-          user: {
-            select: { id: true, name: true, email: true, image: true },
-          },
-          product: {
-            select: { id: true, title: true, slug: true },
-          },
-        },
-      });
+      // ADMIN NOTIFICATIONS: Track new orders and purchases (cached 60s, invalidated on purchase)
+      const recentOrders = await getCachedAdminRecentOrdersForNotif();
 
       const notifications: AppNotification[] = recentOrders.map((order) => {
         const customerName =
@@ -70,9 +120,7 @@ export async function getNotificationsAction(): Promise<{
             type: "PAYMENT_SUCCESS",
             title: "Pesanan Berhasil / Lunas 💰",
             message: `${customerName} berhasil membeli ${productTitle} senilai ${formattedAmount}.`,
-            timestamp: order.updatedAt
-              ? order.updatedAt.toISOString()
-              : order.createdAt.toISOString(),
+            timestamp: toIsoTimestamp(order.updatedAt, order.createdAt),
             link: "/dashboard",
             meta: {
               orderId: order.id,
@@ -88,7 +136,7 @@ export async function getNotificationsAction(): Promise<{
             type: "ORDER_CREATED",
             title: "Pesanan Baru Masuk 🛒",
             message: `${customerName} membuat pesanan ${productTitle} (${formattedAmount}) - Menunggu Pembayaran.`,
-            timestamp: order.createdAt.toISOString(),
+            timestamp: toIsoTimestamp(order.createdAt),
             link: "/dashboard",
             meta: {
               orderId: order.id,
@@ -104,7 +152,7 @@ export async function getNotificationsAction(): Promise<{
             type: "ORDER_STATUS",
             title: "Pesanan Dibatalkan / Gagal",
             message: `Pesanan ${productTitle} dari ${customerName} tidak diselesaikan.`,
-            timestamp: order.createdAt.toISOString(),
+            timestamp: toIsoTimestamp(order.createdAt),
             link: "/dashboard",
             meta: {
               orderId: order.id,
@@ -123,27 +171,8 @@ export async function getNotificationsAction(): Promise<{
       // 1. User's payment confirmations and order status
       // 2. New product releases
       const [userOrders, newProducts] = await Promise.all([
-        prisma.order.findMany({
-          where: { userId: session.user.id },
-          take: 10,
-          orderBy: { createdAt: "desc" },
-          include: {
-            product: {
-              select: { id: true, title: true, slug: true },
-            },
-          },
-        }),
-        prisma.digitalProduct.findMany({
-          where: { isActive: true },
-          take: 6,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            title: true,
-            slug: true,
-            createdAt: true,
-          },
-        }),
+        getCachedUserOrdersForNotif(session.user.id),
+        getCachedLatestProductsForNotif(),
       ]);
 
       const orderNotifs: AppNotification[] = [];
@@ -160,9 +189,7 @@ export async function getNotificationsAction(): Promise<{
             type: "PAYMENT_SUCCESS",
             title: "Pembayaran Anda Berhasil! 🎉",
             message: `Pembayaran ${productTitle} telah sukses dikonfirmasi. Materi siap diakses sekarang.`,
-            timestamp: order.updatedAt
-              ? order.updatedAt.toISOString()
-              : order.createdAt.toISOString(),
+            timestamp: toIsoTimestamp(order.updatedAt, order.createdAt),
             link: order.product?.slug
               ? `/ruang-belajar/${order.product.slug}`
               : `/ruang-belajar`,
@@ -178,7 +205,7 @@ export async function getNotificationsAction(): Promise<{
             type: "ORDER_STATUS",
             title: "Menunggu Pembayaran ⏳",
             message: `Pesanan ${productTitle} Anda sedang menunggu pembayaran. Selesaikan untuk mulai akses materi.`,
-            timestamp: order.createdAt.toISOString(),
+            timestamp: toIsoTimestamp(order.createdAt),
             link: order.paymentUrl || "/checkout",
             meta: {
               orderId: order.id,
@@ -194,7 +221,7 @@ export async function getNotificationsAction(): Promise<{
         type: "NEW_PRODUCT",
         title: "Produk Baru Tersedia",
         message: `"${product.title}" telah dirilis di Ruang Belajar. Pelajari materi terbarunya sekarang!`,
-        timestamp: product.createdAt.toISOString(),
+        timestamp: toIsoTimestamp(product.createdAt),
         link: `/ruang-belajar/${product.slug}`,
         meta: {
           productTitle: product.title,

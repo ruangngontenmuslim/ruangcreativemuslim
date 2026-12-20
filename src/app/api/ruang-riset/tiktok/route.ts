@@ -3,32 +3,7 @@ import { auth } from "@/auth";
 import { verifyFeatureAccess, incrementFeatureUsage } from "@/lib/auth-checks";
 import { TikTokUserProfile, TikTokPostItem } from "@/app/(app)/ruang-riset/tiktok/types";
 import { getResolvedRisetConfig } from "@/lib/riset-config";
-
-// In-memory cache (30 seconds debounce) to prevent double-click abuse while always ensuring fresh live data
-const TIKTOK_CACHE_TTL_MS = 30 * 1000;
-const MAX_TIKTOK_CACHE_SIZE = 40;
-const tiktokMemoryCache = new Map<
-  string,
-  {
-    expiresAt: number;
-    profile: TikTokUserProfile;
-    videos: TikTokPostItem[];
-  }
->();
-
-function pruneTiktokCache() {
-  if (tiktokMemoryCache.size > MAX_TIKTOK_CACHE_SIZE) {
-    const now = Date.now();
-    for (const [k, v] of tiktokMemoryCache.entries()) {
-      if (v.expiresAt <= now) tiktokMemoryCache.delete(k);
-    }
-    while (tiktokMemoryCache.size > MAX_TIKTOK_CACHE_SIZE) {
-      const oldestKey = tiktokMemoryCache.keys().next().value;
-      if (oldestKey) tiktokMemoryCache.delete(oldestKey);
-      else break;
-    }
-  }
-}
+import { withSharedRisetCache } from "@/lib/server/risetCache";
 
 /**
  * Fast JSON extractor for __FRONTITY_CONNECT_STATE__ without regex backtracking.
@@ -377,46 +352,41 @@ export async function POST(request: NextRequest) {
     }
 
     const cacheKey = cleanUsername.toLowerCase();
-    if (!forceRefresh) {
-      const cached = tiktokMemoryCache.get(cacheKey);
-      if (
-        cached &&
-        cached.expiresAt > Date.now() &&
-        cached.videos.length > 0 &&
-        cached.videos[0].savesCount !== undefined
-      ) {
-        if (access.featureId) {
-          await incrementFeatureUsage(userId, access.featureId);
+    const cacheResult = await withSharedRisetCache<{
+      profile: TikTokUserProfile;
+      videos: TikTokPostItem[];
+    }>({
+      platform: "tiktok",
+      key: cacheKey,
+      forceRefresh,
+      isCacheable: (value) =>
+        Boolean(
+          value.profile &&
+            value.videos.length > 0 &&
+            value.videos[0].savesCount !== undefined
+        ),
+      fetcher: async () => {
+        const cfg = await getResolvedRisetConfig();
+        const tiktokSessionId =
+          cfg.tiktokSessionId ||
+          process.env.TIKTOK_SESSION_ID?.trim() ||
+          "796fa1dafc0b9c32891250d088c9aa8c";
+
+        // Run Creator Embed SSR + Mobile Profile Hydration in parallel
+        const [embedData, mobileMeta] = await Promise.all([
+          fetchFrontityCreatorEmbed(cleanUsername),
+          fetchMobileProfileMetadata(cleanUsername, tiktokSessionId),
+        ]);
+
+        if (!embedData && !mobileMeta) {
+          return {
+            ok: false,
+            status: 404,
+            body: {
+              error: `Akun TikTok @${cleanUsername} tidak dapat dianalisis atau bersifat Privat. Pastikan akun bersifat publik.`,
+            },
+          };
         }
-        return NextResponse.json({
-          source: "cache",
-          profile: cached.profile,
-          videos: cached.videos,
-          remainingQuota: access.isPro ? 9999 : access.remainingQuota,
-        });
-      }
-    }
-
-    const cfg = await getResolvedRisetConfig();
-    const tiktokSessionId =
-      cfg.tiktokSessionId ||
-      process.env.TIKTOK_SESSION_ID?.trim() ||
-      "796fa1dafc0b9c32891250d088c9aa8c";
-
-    // Run Creator Embed SSR + Mobile Profile Hydration in parallel
-    const [embedData, mobileMeta] = await Promise.all([
-      fetchFrontityCreatorEmbed(cleanUsername),
-      fetchMobileProfileMetadata(cleanUsername, tiktokSessionId),
-    ]);
-
-    if (!embedData && !mobileMeta) {
-      return NextResponse.json(
-        {
-          error: `Akun TikTok @${cleanUsername} tidak dapat dianalisis atau bersifat Privat. Pastikan akun bersifat publik.`,
-        },
-        { status: 404 }
-      );
-    }
 
     const uInfo = embedData?.userInfo;
     const rawVideoList = embedData?.videoList || [];
@@ -585,14 +555,18 @@ export async function POST(request: NextRequest) {
       topOutlierMultiplier: topOutlier,
     };
 
-    // Only cache when videos were actually extracted so empty feeds never stick
-    if (formattedVideos.length > 0) {
-      pruneTiktokCache();
-      tiktokMemoryCache.set(cacheKey, {
-        expiresAt: Date.now() + TIKTOK_CACHE_TTL_MS,
-        profile,
-        videos: formattedVideos,
-      });
+        return {
+          ok: true,
+          data: {
+            profile,
+            videos: formattedVideos,
+          },
+        };
+      },
+    });
+
+    if (!cacheResult.ok) {
+      return NextResponse.json(cacheResult.body, { status: cacheResult.status });
     }
 
     if (access.featureId) {
@@ -601,9 +575,10 @@ export async function POST(request: NextRequest) {
     const remainingQuota = access.isPro ? 9999 : Math.max(0, (access.remainingQuota ?? 1) - 1);
 
     return NextResponse.json({
-      source: "live_frontity_embed_engine",
-      profile,
-      videos: formattedVideos,
+      source: cacheResult.cached ? "cache" : "live_frontity_embed_engine",
+      cached: cacheResult.cached,
+      profile: cacheResult.data.profile,
+      videos: cacheResult.data.videos,
       remainingQuota,
     });
   } catch (err: any) {

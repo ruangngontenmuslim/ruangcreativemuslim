@@ -3,7 +3,7 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@/auth";
 import { snap, coreApi, isProduction } from "@/lib/midtrans";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { invalidatePaymentCaches } from "@/lib/server/paymentRevalidation";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { calculatePaymentFees, PAYMENT_METHODS, PaymentMethodKey, CorePaymentPayload } from "@/lib/payment-calc";
@@ -701,23 +701,11 @@ export async function verifyPayment(orderId: string) {
           }
         }
       });
-      try {
-        revalidatePath("/");
-        revalidatePath("/ruang-belajar");
-        revalidatePath("/ruang-ngonten");
-        revalidatePath("/ruang-riset");
-        revalidatePath("/ruang-automation");
-        revalidatePath("/pengaturan");
-        revalidatePath("/dashboard");
-      } catch (e) {}
-      try {
-        revalidateTag("admin-dashboard-stats", "default");
-        revalidateTag("global-stats", "default");
-        revalidateTag("ebook-catalog", "default");
-        revalidateTag("user-ownership", "default");
-        revalidateTag("user-orders", "default");
-        revalidateTag("user-session", "default");
-      } catch (e) {}
+      invalidatePaymentCaches({
+        source: "action",
+        status: finalStatus,
+        orderType: order.orderType,
+      });
       return { success: true, status: finalStatus, justUpdated: true, expiryTime };
     }
     

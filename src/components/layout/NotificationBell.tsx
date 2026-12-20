@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,6 +42,11 @@ function formatRelativeTime(dateString: string): string {
   }
 }
 
+const NOTIF_POLL_INTERVAL_MS = 300_000; // 5 minutes
+const NOTIF_VISIBILITY_COOLDOWN_MS = 180_000; // 3 minutes min cooldown on tab switch / remount
+const NOTIF_CLICK_COOLDOWN_MS = 30_000; // 30s cooldown when opening dropdown repeatedly
+const NOTIF_SESSION_CACHE_KEY = "rcm_notif_cache_v1";
+
 export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -50,6 +55,8 @@ export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
   const [lastReadTime, setLastReadTime] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
+  const lastFetchedAtRef = useRef<number>(0);
+  const isFetchingRef = useRef<boolean>(false);
 
   // Load read status from localStorage
   useEffect(() => {
@@ -67,36 +74,84 @@ export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
     }
   }, []);
 
-  // Fetch notifications
-  const fetchNotifications = async () => {
-    try {
-      const res = await fetch("/api/notifications");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.notifications)) {
-          setNotifications(data.notifications);
+  // Fetch notifications with cooldown + in-flight dedup
+  const fetchNotifications = useCallback(
+    async (minAgeMs = 0) => {
+      const now = Date.now();
+      if (isFetchingRef.current) return;
+      if (minAgeMs > 0 && now - lastFetchedAtRef.current < minAgeMs) return;
+
+      isFetchingRef.current = true;
+      try {
+        const res = await fetch("/api/notifications");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.notifications)) {
+            const fetchedAt = Date.now();
+            lastFetchedAtRef.current = fetchedAt;
+            setNotifications(data.notifications);
+            try {
+              sessionStorage.setItem(
+                NOTIF_SESSION_CACHE_KEY,
+                JSON.stringify({
+                  ts: fetchedAt,
+                  isAdmin,
+                  notifications: data.notifications,
+                })
+              );
+            } catch {}
+          }
         }
+      } catch (err) {
+        console.error("Error fetching notifications:", err);
+      } finally {
+        isFetchingRef.current = false;
+        setIsLoading(false);
       }
-    } catch (err) {
-      console.error("Error fetching notifications:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    },
+    [isAdmin]
+  );
 
   useEffect(() => {
-    fetchNotifications();
+    let cancelled = false;
+
+    const loadInitialNotifications = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      try {
+        const rawCache = sessionStorage.getItem(NOTIF_SESSION_CACHE_KEY);
+        if (rawCache) {
+          const parsed = JSON.parse(rawCache);
+          if (
+            parsed &&
+            parsed.isAdmin === isAdmin &&
+            Array.isArray(parsed.notifications) &&
+            typeof parsed.ts === "number" &&
+            Date.now() - parsed.ts < NOTIF_VISIBILITY_COOLDOWN_MS
+          ) {
+            lastFetchedAtRef.current = parsed.ts;
+            setNotifications(parsed.notifications);
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch {}
+
+      await fetchNotifications();
+    };
+
+    void loadInitialNotifications();
 
     // Smart Polling: every 5 minutes only when tab is visible
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchNotifications();
+        void fetchNotifications(NOTIF_VISIBILITY_COOLDOWN_MS);
       }
-    }, 300000);
+    }, NOTIF_POLL_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchNotifications();
+        void fetchNotifications(NOTIF_VISIBILITY_COOLDOWN_MS);
       }
     };
 
@@ -105,12 +160,13 @@ export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
     }
 
     return () => {
+      cancelled = true;
       clearInterval(interval);
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", handleVisibilityChange);
       }
     };
-  }, []);
+  }, [fetchNotifications, isAdmin]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -200,7 +256,7 @@ export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
         type="button"
         onClick={() => {
           if (!isOpen) {
-            fetchNotifications();
+            fetchNotifications(NOTIF_CLICK_COOLDOWN_MS);
           }
           setIsOpen(!isOpen);
         }}
