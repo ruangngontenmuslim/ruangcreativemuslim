@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { preload } from "swr";
+import useSWR, { preload } from "swr";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
@@ -68,10 +68,25 @@ export function NavbarUserControls({
 
   const isDark = mounted ? theme === "dark" : false;
   const activeSession = forceGuestMode ? null : session;
-  const isAdmin = isAdminUser(
-    activeSession?.user ? { email: activeSession.user.email, role: userRole } : null
+  const { data: navStatus } = useSWR<{
+    isLoggedIn?: boolean;
+    userRole?: string;
+    badgeName?: string;
+  }>(
+    activeSession?.user ? "/api/user/nav-status" : null,
+    async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) return {};
+      return res.json();
+    },
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
   );
-  const isPro = badgeName !== "FREE";
+  const resolvedUserRole = navStatus?.userRole || userRole;
+  const resolvedBadgeName = navStatus?.badgeName || badgeName;
+  const isAdmin = isAdminUser(
+    activeSession?.user ? { email: activeSession.user.email, role: resolvedUserRole } : null
+  );
+  const isPro = resolvedBadgeName !== "FREE";
 
   const handleUpgrade = (e: React.MouseEvent) => {
     setIsDropdownOpen(false);
@@ -183,7 +198,7 @@ export function NavbarUserControls({
                           : "bg-gray-100 dark:bg-[#1a223a] text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700"
                     }`}
                   >
-                    {isAdmin ? "ADMIN" : badgeName}
+                    {isAdmin ? "ADMIN" : resolvedBadgeName}
                   </span>
 
                   {!isPro && !isAdmin && (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -49,6 +49,33 @@ function FrameSectionHeading({ label }: { label: string }) {
   );
 }
 
+const VALID_PRICING_CATEGORIES: PricingCategoryKey[] = [
+  "ebook",
+  "tools",
+  "automation",
+  "riset",
+  "plus",
+];
+
+function GuestHomeSearchSync({
+  onSync,
+}: {
+  onSync: (pricing: boolean, cat: PricingCategoryKey | null, guest: boolean) => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const rawCat = searchParams.get("cat") as PricingCategoryKey | null;
+    const validCat =
+      rawCat && VALID_PRICING_CATEGORIES.includes(rawCat) ? rawCat : null;
+    onSync(
+      searchParams.get("pricing") === "true",
+      validCat,
+      searchParams.get("mode") === "guest"
+    );
+  }, [searchParams, onSync]);
+  return null;
+}
+
 function GuestHomeContent({
   initialPricingConfig,
   initialCards,
@@ -75,28 +102,26 @@ function GuestHomeContent({
   const { data: session } = useSession();
   const isLoggedIn = forceGuestMode ? false : !!session?.user;
   const isAdmin = Boolean(!forceGuestMode && (initialIsAdmin || isAdminUser(session?.user)));
-  const searchParams = useSearchParams();
-  const showPricingParam = searchParams.get("pricing") === "true";
 
-  const [showPricing, setShowPricing] = useState(showPricingParam);
+  const [showPricing, setShowPricing] = useState(false);
+  const [isModeGuest, setIsModeGuest] = useState(Boolean(isModeGuestParam));
   const pricingConfig = mergePricingConfig(initialPricingConfig);
   const promoText = pricingConfig.promoBanner?.text || "PROMO hingga 95%";
   const showPromo = pricingConfig.promoBanner?.show !== false;
   const cards =
     initialCards && initialCards.length > 0 ? initialCards : DEFAULT_HOMEPAGE_CARDS;
 
-  const validCategories: PricingCategoryKey[] = [
-    "ebook",
-    "tools",
-    "automation",
-    "riset",
-    "plus",
-  ];
-  const catParam = searchParams.get("cat") as PricingCategoryKey | null;
   const [selectedPricingCategory, setSelectedPricingCategory] =
-    useState<PricingCategoryKey>(
-      catParam && validCategories.includes(catParam) ? catParam : "ebook"
-    );
+    useState<PricingCategoryKey>("ebook");
+
+  const handleSearchSync = useCallback(
+    (pricing: boolean, cat: PricingCategoryKey | null, guest: boolean) => {
+      setShowPricing(pricing);
+      if (cat) setSelectedPricingCategory(cat);
+      setIsModeGuest(Boolean(isModeGuestParam) || guest);
+    },
+    [isModeGuestParam]
+  );
 
   // Live follower count sync for canvas topbar pill
   const [followers, setFollowers] = useState(followerCount);
@@ -169,23 +194,13 @@ function GuestHomeContent({
   }, [typedLen, isDeleting, phaseIdx, currentPhase.text, bubblePhases.length]);
 
   useEffect(() => {
-    setShowPricing(showPricingParam);
-  }, [showPricingParam]);
-
-  useEffect(() => {
-    const cat = searchParams.get("cat") as PricingCategoryKey | null;
-    if (cat && validCategories.includes(cat)) {
-      setSelectedPricingCategory(cat);
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
     const handlePopState = () => {
       const search = new URLSearchParams(window.location.search);
       const isPricing = search.get("pricing") === "true";
       const cat = search.get("cat") as PricingCategoryKey | null;
       setShowPricing(isPricing);
-      if (cat && validCategories.includes(cat)) {
+      setIsModeGuest(Boolean(isModeGuestParam) || search.get("mode") === "guest");
+      if (cat && VALID_PRICING_CATEGORIES.includes(cat)) {
         setSelectedPricingCategory(cat);
       }
       window.dispatchEvent(new CustomEvent("pricing-change", { detail: isPricing }));
@@ -203,10 +218,10 @@ function GuestHomeContent({
       window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("pricing-change", handlePricingEvent);
     };
-  }, []);
+  }, [isModeGuestParam]);
 
-  const guestQuery = isModeGuestParam ? "&mode=guest" : "";
-  const guestBaseHref = isModeGuestParam ? "/?mode=guest" : "/";
+  const guestQuery = isModeGuest ? "&mode=guest" : "";
+  const guestBaseHref = isModeGuest ? "/?mode=guest" : "/";
 
   const handleOpenPricing = () => {
     setShowPricing(true);
@@ -225,13 +240,18 @@ function GuestHomeContent({
   // Pricing click retains original app view without custom redesign
   if (showPricing) {
     return (
-      <PricingPackagesSection
-        promoText={promoText}
-        pricingConfig={pricingConfig}
-        selectedPricingCategory={selectedPricingCategory}
-        onSelectCategory={setSelectedPricingCategory}
-        onClosePricing={handleClosePricing}
-      />
+      <>
+        <Suspense fallback={null}>
+          <GuestHomeSearchSync onSync={handleSearchSync} />
+        </Suspense>
+        <PricingPackagesSection
+          promoText={promoText}
+          pricingConfig={pricingConfig}
+          selectedPricingCategory={selectedPricingCategory}
+          onSelectCategory={setSelectedPricingCategory}
+          onClosePricing={handleClosePricing}
+        />
+      </>
     );
   }
 
@@ -240,6 +260,9 @@ function GuestHomeContent({
       externalRef={scrollContainerRef}
       className="pv-guest-shell w-full"
     >
+      <Suspense fallback={null}>
+        <GuestHomeSearchSync onSync={handleSearchSync} />
+      </Suspense>
       {/* Centered 500px Rigid Box-Grid Canvas matching cuan-faceless lock structure */}
       <div className="preview-canvas-bg mx-auto w-full max-w-[500px] min-h-full sm:border-x border-[#272D39]/15 dark:border-white/10 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
         <div
@@ -505,9 +528,5 @@ export default function GuestHomeClient(props: {
   forceGuestMode?: boolean;
   isModeGuestParam?: boolean;
 }) {
-  return (
-    <Suspense fallback={<div className="min-h-screen preview-canvas-bg" />}>
-      <GuestHomeContent {...props} />
-    </Suspense>
-  );
+  return <GuestHomeContent {...props} />;
 }

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import prisma from "@/lib/prisma";
 
 export interface ValueBreakdownItem {
@@ -80,6 +81,19 @@ function getOrderWeight(title: string): number {
   return idx === -1 ? 999 : idx;
 }
 
+const getCachedBundledPlrProducts = unstable_cache(
+  async (sortedIdsKey: string) => {
+    const ids = sortedIdsKey ? sortedIdsKey.split(",").filter(Boolean) : [];
+    if (ids.length === 0) return [];
+    return prisma.digitalProduct.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true, title: true, price: true, originalPrice: true },
+    });
+  },
+  ["cuan-faceless-plr-products"],
+  { revalidate: 3600, tags: ["ebook-catalog", "pricing-packages"] }
+);
+
 export async function getPlrValueBreakdown(
   bundledProductIds: string[] | undefined,
   plrPrice: number,
@@ -94,10 +108,8 @@ export async function getPlrValueBreakdown(
 
   try {
     if (Array.isArray(bundledProductIds) && bundledProductIds.length > 0) {
-      dbProducts = await prisma.digitalProduct.findMany({
-        where: { id: { in: bundledProductIds }, isActive: true },
-        select: { id: true, title: true, price: true, originalPrice: true },
-      });
+      const sortedIdsKey = [...bundledProductIds].sort().join(",");
+      dbProducts = await getCachedBundledPlrProducts(sortedIdsKey);
     }
   } catch {
     dbProducts = [];

@@ -13,6 +13,8 @@ import {
   highlightCardPhrases,
 } from "./pricingValueHelpers";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title:
     "Mau Hasilin Jutaan hingga 2 Digit dari Sosmed Tanpa Nunjukin Wajah? | ruangcreativemuslim",

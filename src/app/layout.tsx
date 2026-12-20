@@ -1,17 +1,11 @@
-import { auth } from "@/auth";
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import AuthProvider from "@/components/layout/AuthProvider";
-import { Suspense } from "react";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Toaster } from "react-hot-toast";
-
-import { getCachedMemberCount, getCachedAppUser, getCachedUserOrders } from "@/lib/cache";
-import { computeUserSubscriptionStatus } from "@/lib/subscription-utils";
+import { getCachedMemberCount } from "@/lib/cache";
 import SWRProvider from "@/components/layout/SWRProvider";
-import { NavigationProgressBar } from "@/components/layout/NavigationProgressBar";
+import { RootChrome } from "@/components/layout/RootChrome";
+import { Toaster } from "react-hot-toast";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.ruangcreativemuslim.com"),
@@ -39,28 +33,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let memberCount = 0;
-  let userRole = "USER";
-  let badgeName = "FREE";
-  let isLoggedIn = false;
   try {
-    const [fetchedMemberCount, session] = await Promise.all([
-      getCachedMemberCount(),
-      auth()
-    ]);
-    memberCount = fetchedMemberCount;
-    isLoggedIn = !!session?.user;
-    if (session?.user?.id) {
-      const [dbUser, userOrders] = await Promise.all([
-        getCachedAppUser(session.user.id),
-        getCachedUserOrders(session.user.id)
-      ]);
-      if (dbUser) {
-        const subStatus = computeUserSubscriptionStatus(dbUser, userOrders);
-        userRole = subStatus.isAdmin ? "ADMIN" : subStatus.isPro ? "PRO" : "USER";
-        badgeName = subStatus.badgeName;
-      }
-    }
-  } catch (error) {
+    memberCount = await getCachedMemberCount();
+  } catch {
     console.log("Error fetching data (Supabase cold start)");
   }
 
@@ -98,30 +73,16 @@ export default async function RootLayout({
               enableSystem={false}
               disableTransitionOnChange
             >
-              <Suspense>
-                <NavigationProgressBar />
-              </Suspense>
-              <div className="w-full min-h-screen min-h-dvh flex flex-col relative overscroll-none">
-                <Suspense>
-                  <Navbar
-                    memberCount={memberCount.toString()}
-                    userRole={userRole}
-                    badgeName={badgeName}
-                    isLoggedIn={isLoggedIn}
-                  />
-                </Suspense>
-                <main className="flex-1 flex flex-col pt-16 md:pt-16 pb-1 overscroll-none">
-                  {children}
-                </main>
-                <Footer isLoggedIn={isLoggedIn} />
-              </div>
+              <RootChrome memberCount={memberCount.toString()}>
+                {children}
+              </RootChrome>
 
-            <Toaster 
-              position="bottom-right" 
-              toastOptions={{ 
-                className: "!bg-white dark:!bg-[#141B31] !text-gray-900 dark:!text-white !border !border-gray-200 dark:!border-[#2C3246] !shadow-xl !rounded-xl !text-xs !font-bold",
-              }} 
-            />
+              <Toaster
+                position="bottom-right"
+                toastOptions={{
+                  className: "!bg-white dark:!bg-[#141B31] !text-gray-900 dark:!text-white !border !border-gray-200 dark:!border-[#2C3246] !shadow-xl !rounded-xl !text-xs !font-bold",
+                }}
+              />
             </ThemeProvider>
           </SWRProvider>
         </AuthProvider>

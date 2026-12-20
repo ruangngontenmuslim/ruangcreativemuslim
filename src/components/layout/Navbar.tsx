@@ -45,7 +45,20 @@ export function Navbar({
     return () => window.removeEventListener("pricing-change", handlePricing);
   }, []);
 
+  const isHomeRoute = pathname === "/" || pathname === "";
+  const isPricing = isHomeRoute && (isPricingParam || isPricingModalOpen);
+  const hideForGuestHome = isHomeRoute && !isPricing && (!isAuthenticated || isModeGuest);
+  const shouldHideNavbar =
+    pathname === "/cuan-faceless" ||
+    pathname?.startsWith("/cuan-faceless") ||
+    pathname === "/tools-riset" ||
+    pathname?.startsWith("/tools-riset") ||
+    pathname === "/tools-ngonten" ||
+    pathname?.startsWith("/tools-ngonten") ||
+    hideForGuestHome;
+
   useEffect(() => {
+    if (shouldHideNavbar) return;
     fetch("/api/instagram")
       .then((res) => res.json())
       .then((data) => {
@@ -57,23 +70,11 @@ export function Navbar({
         }
       })
       .catch((err) => console.error("Error loading follower count:", err));
-  }, []);
-
-  const isHomeRoute = pathname === "/" || pathname === "";
-  const isPricing = isHomeRoute && (isPricingParam || isPricingModalOpen);
-  const hideForGuestHome = isHomeRoute && !isPricing && (!isAuthenticated || isModeGuest);
+  }, [shouldHideNavbar]);
 
   // On guest homepage hub (!isPricing), the canvas-aligned Topbar renders inside GuestHomeClient.
   // When logged in (without ?mode=guest) or when Promo Pricing is opened, the standard Navbar renders cleanly.
-  if (
-    pathname === "/cuan-faceless" ||
-    pathname?.startsWith("/cuan-faceless") ||
-    pathname === "/tools-riset" ||
-    pathname?.startsWith("/tools-riset") ||
-    pathname === "/tools-ngonten" ||
-    pathname?.startsWith("/tools-ngonten") ||
-    hideForGuestHome
-  ) {
+  if (shouldHideNavbar) {
     return null;
   }
 

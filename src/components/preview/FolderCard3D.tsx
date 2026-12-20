@@ -245,7 +245,7 @@ export function FolderCard3D({
   return (
     <Link
       href={card.href}
-      prefetch={true}
+      prefetch={isLoggedIn}
       draggable={false}
       data-sel-item="true"
       onMouseEnter={handlePrefetch}
