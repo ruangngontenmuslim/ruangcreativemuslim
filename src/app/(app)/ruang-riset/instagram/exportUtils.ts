@@ -5,6 +5,7 @@ import {
   escapeCSV,
   cleanTextForTSV,
   triggerDownload,
+  fetchMediaWithProxyFallback,
 } from "../shared/exportCore";
 export { formatIsoDate };
 
@@ -260,14 +261,14 @@ export function exportPostsToCSV(posts: InstagramPostItem[], profile: InstagramT
  */
 export async function downloadMediaAsset(url: string, filename: string): Promise<boolean> {
   try {
-    const res = await fetch(url);
+    const res = await fetchMediaWithProxyFallback(url);
     if (!res.ok) throw new Error("Gagal mengambil media");
     const blob = await res.blob();
     triggerDownload(blob, filename);
     return true;
   } catch (err) {
     console.error("Download media error:", err);
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
     return false;
   }
 }
@@ -312,8 +313,8 @@ export async function downloadPostsAsZip(
 
     try {
       if (isVideo && post.videoUrl) {
-        // Unduh video mp4
-        const res = await fetch(post.videoUrl);
+        // Unduh video mp4 (direct dulu, fallback proxy bila terkena CORS)
+        const res = await fetchMediaWithProxyFallback(post.videoUrl);
         if (res.ok) {
           const buffer = await res.arrayBuffer();
           postFolder.file("video.mp4", buffer);
@@ -321,7 +322,7 @@ export async function downloadPostsAsZip(
         // Juga unduh cover jika ada
         if (post.thumbnailUrl) {
           try {
-            const coverRes = await fetch(post.thumbnailUrl);
+            const coverRes = await fetchMediaWithProxyFallback(post.thumbnailUrl);
             if (coverRes.ok) {
               const coverBuf = await coverRes.arrayBuffer();
               postFolder.file("cover.jpg", coverBuf);
@@ -335,7 +336,7 @@ export async function downloadPostsAsZip(
         for (let s = 0; s < post.carouselMedia.length; s++) {
           const slideUrl = post.carouselMedia[s];
           try {
-            const res = await fetch(slideUrl);
+            const res = await fetchMediaWithProxyFallback(slideUrl);
             if (res.ok) {
               const buffer = await res.arrayBuffer();
               const slideNum = String(s + 1).padStart(2, "0");
@@ -347,7 +348,7 @@ export async function downloadPostsAsZip(
         }
       } else if (post.thumbnailUrl) {
         // Single image
-        const res = await fetch(post.thumbnailUrl);
+        const res = await fetchMediaWithProxyFallback(post.thumbnailUrl);
         if (res.ok) {
           const buffer = await res.arrayBuffer();
           postFolder.file("photo.jpg", buffer);

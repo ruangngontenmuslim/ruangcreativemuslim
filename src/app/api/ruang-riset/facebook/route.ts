@@ -13,13 +13,19 @@ export const maxDuration = 60;
 const DESKTOP_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-function toProxiedImageUrl(rawUrl?: string | null): string {
+function cleanDirectMediaUrl(rawUrl?: string | null): string {
   if (!rawUrl) return "";
-  const cleaned = rawUrl
+  return rawUrl
     .replace(/\\u0025/g, "%")
     .replace(/\\u0026/g, "&")
     .replace(/&amp;/g, "&")
-    .replace(/\\\//g, "/");
+    .replace(/\\\//g, "/")
+    .trim();
+}
+
+function toProxiedImageUrl(rawUrl?: string | null): string {
+  const cleaned = cleanDirectMediaUrl(rawUrl);
+  if (!cleaned) return "";
   if (cleaned.startsWith("/api/ruang-riset/image-proxy")) return cleaned;
   if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
     return `/api/ruang-riset/image-proxy?url=${encodeURIComponent(cleaned)}`;
@@ -857,7 +863,7 @@ async function handleFacebookResearchRequest(
         id,
         title: cleanedMeta.title || `Konten @${resolvedUsername}`,
         thumbnailUrl: toProxiedImageUrl(rawThumb),
-        videoUrl: directMp4 ? toProxiedImageUrl(directMp4) : undefined,
+        videoUrl: directMp4 ? cleanDirectMediaUrl(directMp4) || undefined : undefined,
         permalink: permalink.replace("web.facebook.com", "www.facebook.com"),
         viewsCount: Math.max(1, viewsCount),
         likesCount,
@@ -962,7 +968,7 @@ async function handleFacebookResearchRequest(
         title: cleanedMeta.title,
         thumbnailUrl: toProxiedImageUrl(rawThumb),
         videoUrl: progressiveUrlByVideoId.get(vidId)
-          ? toProxiedImageUrl(progressiveUrlByVideoId.get(vidId))
+          ? cleanDirectMediaUrl(progressiveUrlByVideoId.get(vidId)) || undefined
           : undefined,
         permalink: `https://www.facebook.com/watch/?v=${vidId}`,
         viewsCount,

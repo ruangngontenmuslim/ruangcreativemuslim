@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { InstagramPostItem, InstagramTargetProfile } from "./types";
 import { tokens, cn } from "@/lib/design-tokens";
+import { toRisetProxyUrl } from "../shared/exportCore";
 import {
   X,
   ExternalLink,
@@ -34,6 +35,7 @@ export function InstagramPostModal({ post, profile, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isVideoMuted, setIsVideoMuted] = useState(false);
+  const [proxyFallbackPostId, setProxyFallbackPostId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const touchStartX = useRef<number | null>(null);
 
@@ -47,6 +49,12 @@ export function InstagramPostModal({ post, profile, onClose }: Props) {
   const isCarousel =
     post?.mediaType === "CAROUSEL_ALBUM" || slides.length > 1;
   const isVideo = post?.mediaType === "VIDEO" && Boolean(post.videoUrl);
+  const resolvedVideoSrc =
+    post?.videoUrl &&
+    proxyFallbackPostId === post.id &&
+    !post.videoUrl.startsWith("/api/ruang-riset/image-proxy")
+      ? toRisetProxyUrl(post.videoUrl)
+      : post?.videoUrl;
 
   // Reset slide index when post changes
   useEffect(() => {
@@ -144,13 +152,22 @@ export function InstagramPostModal({ post, profile, onClose }: Props) {
             <div className="relative w-full h-full flex items-center justify-center bg-black">
               <video
                 ref={videoRef}
-                src={post.videoUrl}
+                src={resolvedVideoSrc}
                 poster={post.thumbnailUrl}
                 controls
                 playsInline
                 autoPlay
                 loop
                 muted={isVideoMuted}
+                onError={() => {
+                  if (
+                    post?.videoUrl &&
+                    proxyFallbackPostId !== post.id &&
+                    !post.videoUrl.startsWith("/api/ruang-riset/image-proxy")
+                  ) {
+                    setProxyFallbackPostId(post.id);
+                  }
+                }}
                 className="w-full h-full object-contain bg-black"
               />
 

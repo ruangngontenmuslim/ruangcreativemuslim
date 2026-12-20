@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { FacebookPostItem, FacebookUserProfile } from "./types";
+import { toRisetProxyUrl } from "../shared/exportCore";
 import {
   X,
   ExternalLink,
@@ -56,6 +57,20 @@ export function FacebookPostModal({ post, profile, onClose }: Props) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [videoFallback, setVideoFallback] = useState<{
+    postId: string;
+    stage: "proxy" | "embed";
+  } | null>(null);
+
+  const currentStage =
+    videoFallback?.postId === post.id ? videoFallback.stage : "direct";
+  const useVideoPlayer = Boolean(post.videoUrl) && currentStage !== "embed";
+  const resolvedVideoSrc =
+    post.videoUrl &&
+    currentStage === "proxy" &&
+    !post.videoUrl.startsWith("/api/ruang-riset/image-proxy")
+      ? toRisetProxyUrl(post.videoUrl)
+      : post.videoUrl;
 
   const photos =
     post.photoUrls && post.photoUrls.length > 0
@@ -155,14 +170,26 @@ export function FacebookPostModal({ post, profile, onClose }: Props) {
             </div>
           ) : (
             <div className="relative w-full h-full flex items-center justify-center bg-black">
-              {post.videoUrl ? (
+              {useVideoPlayer && resolvedVideoSrc ? (
                 <video
-                  src={post.videoUrl}
+                  key={resolvedVideoSrc}
+                  src={resolvedVideoSrc}
                   poster={post.thumbnailUrl}
                   controls
                   autoPlay
                   loop
                   playsInline
+                  onError={() => {
+                    if (
+                      currentStage === "direct" &&
+                      post.videoUrl &&
+                      !post.videoUrl.startsWith("/api/ruang-riset/image-proxy")
+                    ) {
+                      setVideoFallback({ postId: post.id, stage: "proxy" });
+                    } else if (post.permalink) {
+                      setVideoFallback({ postId: post.id, stage: "embed" });
+                    }
+                  }}
                   className="w-full h-full object-contain bg-black"
                 />
               ) : post.permalink ? (

@@ -9,9 +9,14 @@ import { getResolvedRisetConfig, updateInstagramSessionStatus } from "@/lib/rise
 import { verifyFeatureAccess, incrementFeatureUsage } from "@/lib/auth-checks";
 import { withSharedRisetCache } from "@/lib/server/risetCache";
 
-function toProxiedImageUrl(rawUrl?: string | null): string {
+function cleanDirectMediaUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string") return "";
-  const cleaned = rawUrl.replace(/&amp;/g, "&").trim();
+  return rawUrl.replace(/&amp;/g, "&").trim();
+}
+
+function toProxiedImageUrl(rawUrl?: string | null): string {
+  const cleaned = cleanDirectMediaUrl(rawUrl);
+  if (!cleaned) return "";
   if (!cleaned.startsWith("http")) return cleaned;
   try {
     const parsed = new URL(cleaned);
@@ -160,7 +165,7 @@ function enrichPostsAndProfile(
 
     const proxiedThumb =
       toProxiedImageUrl(p.thumbnailUrl) || proxiedProfilePic;
-    const proxiedVideo = toProxiedImageUrl(p.videoUrl);
+    const directVideoUrl = cleanDirectMediaUrl(p.videoUrl);
     const proxiedCarousel = Array.isArray(p.carouselMedia)
       ? p.carouselMedia.map((u) => toProxiedImageUrl(u)).filter(Boolean)
       : undefined;
@@ -171,9 +176,9 @@ function enrichPostsAndProfile(
       permalink: p.permalink,
       caption: captionText,
       mediaType: p.mediaType,
-      mediaUrl: proxiedVideo || proxiedThumb,
+      mediaUrl: directVideoUrl || proxiedThumb,
       thumbnailUrl: proxiedThumb,
-      videoUrl: proxiedVideo || undefined,
+      videoUrl: directVideoUrl || undefined,
       carouselMedia:
         proxiedCarousel && proxiedCarousel.length > 0
           ? proxiedCarousel

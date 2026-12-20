@@ -4,6 +4,7 @@ import {
   escapeCSV,
   cleanTextForTSV,
   triggerDownload,
+  fetchMediaWithProxyFallback,
 } from "../shared/exportCore";
 
 export const FACEBOOK_EXPORT_HEADERS = [
@@ -61,20 +62,14 @@ export async function downloadMediaAsset(
   filename: string
 ): Promise<boolean> {
   try {
-    let fetchUrl = url;
-    if (
-      !url.startsWith("/api/ruang-riset/image-proxy") &&
-      (url.includes("fbcdn.net") || url.includes("facebook.com"))
-    ) {
-      fetchUrl = `/api/ruang-riset/image-proxy?url=${encodeURIComponent(url)}`;
-    }
-    const res = await fetch(fetchUrl);
+    const res = await fetchMediaWithProxyFallback(url);
     if (!res.ok) throw new Error("Gagal mengambil media");
     const blob = await res.blob();
     triggerDownload(blob, filename);
     return true;
   } catch (err) {
     console.error("downloadMediaAsset error:", err);
+    window.open(url, "_blank", "noopener,noreferrer");
     return false;
   }
 }

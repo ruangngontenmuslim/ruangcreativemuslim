@@ -49,6 +49,33 @@ export function buildTsvContent(headers: string[], rows: (string | number)[][]):
   return tsvLines.join("\n");
 }
 
+export function toRisetProxyUrl(url: string): string {
+  if (!url || url.startsWith("/api/ruang-riset/image-proxy")) return url;
+  return `/api/ruang-riset/image-proxy?url=${encodeURIComponent(url)}`;
+}
+
+/**
+ * Try direct CDN fetch first (0 KB Vercel Origin Transfer); automatically fallback
+ * to server `/api/ruang-riset/image-proxy` only if CORS/hotlink blocks direct download.
+ */
+export async function fetchMediaWithProxyFallback(url: string): Promise<Response> {
+  if (!url) throw new Error("URL media kosong");
+  if (
+    url.startsWith("/api/ruang-riset/image-proxy") ||
+    url.startsWith("data:") ||
+    url.startsWith("blob:")
+  ) {
+    return fetch(url);
+  }
+  try {
+    const directRes = await fetch(url, { referrerPolicy: "no-referrer" });
+    if (directRes.ok) return directRes;
+  } catch {
+    // CORS or upstream hotlink protection prevented direct fetch; fall back to proxy
+  }
+  return fetch(toRisetProxyUrl(url));
+}
+
 export async function copyContentToClipboard(content: string): Promise<boolean> {
   try {
     if (navigator?.clipboard?.writeText) {
