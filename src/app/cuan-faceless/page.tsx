@@ -53,7 +53,7 @@ const HERO_TRUST_ITEMS = [
 function OliveCheckCircle({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`w-[24px] h-[24px] sm:w-[26px] sm:h-[26px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] inline-flex items-center justify-center shrink-0 ${className}`}
+      className={`w-[24px] h-[24px] sm:w-[26px] sm:h-[26px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] dark:border-white/25 inline-flex items-center justify-center shrink-0 ${className}`}
       aria-hidden="true"
     >
       <svg
@@ -76,7 +76,7 @@ function OliveCheckCircle({ className = "" }: { className?: string }) {
 function OliveNumberCircle({ number }: { number: number }) {
   return (
     <span
-      className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] text-[#FFFFFF] inline-flex items-center justify-center shrink-0 font-bold text-[13px] sm:text-[14px] leading-none"
+      className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full bg-[#768D32] border-[1.75px] border-[#272D39] dark:border-white/25 text-[#FFFFFF] inline-flex items-center justify-center shrink-0 font-bold text-[13px] sm:text-[14px] leading-none"
       aria-hidden="true"
     >
       {number}
@@ -127,8 +127,8 @@ export default async function CuanFacelessLandingPage() {
 
   return (
     <CuanFacelessScrollContainer>
-      {/* Centered Canvas Container (Lebar Tetap 680px dengan Grid Background #F9FAF6) */}
-      <div className="cf-grid-bg mx-auto w-full max-w-[680px] min-h-full border-x border-[#272D39]/15 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
+      {/* Centered Canvas Container (Lebar Tetap 680px dengan Grid Background #F9FAF6 / Dark #14161B) */}
+      <div className="cf-grid-bg mx-auto w-full max-w-[680px] min-h-full border-x border-[#272D39]/15 dark:border-white/15 shadow-[0_0_40px_rgba(39,45,57,0.06)] dark:shadow-[0_0_40px_rgba(0,0,0,0.45)] flex flex-col justify-between overflow-x-clip">
         {/* Sticky Top Navbar Inside Canvas */}
         <CuanFacelessNavbar />
 
@@ -140,7 +140,7 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Strategi Faceless Creator</SectionEyebrow>
 
-            <h1 className="cf-font-display cf-heading-shadow mt-5 text-[31px] sm:text-[44px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.2] sm:leading-[1.15]">
+            <h1 className="cf-font-display cf-heading-shadow mt-5 text-[31px] sm:text-[44px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.2] sm:leading-[1.15]">
               <span className="sm:block">Mau hasilin jutaan hingga</span>{" "}
               <span className="sm:block sm:mt-0.5">2 digit dari sosmed?</span>
               <span className="block mt-1.5 sm:mt-1 sm:whitespace-nowrap">
@@ -157,7 +157,7 @@ export default async function CuanFacelessLandingPage() {
               </span>
             </h1>
 
-            <p className="mt-5 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55] max-w-[560px]">
+            <p className="mt-5 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55] max-w-[560px]">
               Cukup luangkan <strong className="font-bold">1-2 jam sehari,</strong>{" "}
               mulai bangun <strong className="font-bold">akun faceless</strong> dari
               nol hingga jadi sumber cuan{" "}
@@ -180,7 +180,7 @@ export default async function CuanFacelessLandingPage() {
               {HERO_TRUST_ITEMS.map((label) => (
                 <div
                   key={label}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-[14.5px] font-medium text-[#272D39] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-[14.5px] font-medium text-[#272D39] dark:text-[#E5E7EB] whitespace-nowrap"
                 >
                   <OliveCheckCircle />
                   <span>{label}</span>
@@ -195,11 +195,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Awal Perjuangan</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Berawal dari takut kena PHK.
             </h2>
 
-            <div className="mt-5 space-y-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <div className="mt-5 space-y-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               <p>
                 Di tahun 2025, kantor saya mulai banyak melakukan{" "}
                 <strong className="font-bold">PHK.</strong> Jujur, saat itu saya
@@ -222,11 +222,11 @@ export default async function CuanFacelessLandingPage() {
 
             {/* Neo-Brutalist Achievement Card */}
             <div className="cf-card w-full mt-7 p-5 sm:p-7">
-              <h3 className="cf-font-display text-[21px] sm:text-[26px] font-extrabold text-[#272D39] tracking-[-0.025em] leading-[1.18] mb-4">
+              <h3 className="cf-font-display text-[21px] sm:text-[26px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.025em] leading-[1.18] mb-4">
                 Alhamdulillah, ternyata peluangnya besar banget!
               </h3>
 
-              <ol className="space-y-3 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ol className="space-y-3 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveNumberCircle number={1} />
                   <span className="pt-0.5">
@@ -268,7 +268,7 @@ export default async function CuanFacelessLandingPage() {
                   alt="Bukti akun Instagram ruangcreativemuslim 164RB pengikut, papamenyapa 211RB pengikut, dan insight postingan tembus 283.908 tayangan"
                   width={1280}
                   height={1051}
-                  className="w-full h-auto object-contain block select-none"
+                  className="w-full h-auto object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
                   priority
                 />
               </div>
@@ -276,13 +276,13 @@ export default async function CuanFacelessLandingPage() {
               <div className="w-full mt-5 flex items-center justify-between gap-2 sm:gap-5">
                 {/* Left Callout Copy (Ukuran & warna font disamakan dengan paragraf cerita) */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] font-normal">
+                  <p className="text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] dark:text-[#E5E7EB] font-normal">
                     1x post bisa tembus{" "}
                     <strong className="font-bold whitespace-nowrap">
                       280K+ views
                     </strong>
                   </p>
-                  <p className="mt-1 text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] font-normal">
+                  <p className="mt-1 text-[15px] sm:text-[17px] leading-[1.5] sm:leading-[1.55] text-[#272D39] dark:text-[#E5E7EB] font-normal">
                     Seru banget lihat progres konten-kontennya!
                   </p>
                 </div>
@@ -292,7 +292,7 @@ export default async function CuanFacelessLandingPage() {
                   <svg
                     viewBox="0 0 132 104"
                     fill="none"
-                    className="w-full h-auto text-[#272D39]"
+                    className="w-full h-auto text-[#272D39] dark:text-[#E5E7EB]"
                     aria-hidden="true"
                   >
                     <path
@@ -318,7 +318,7 @@ export default async function CuanFacelessLandingPage() {
             {/* Dashed Callout Box */}
             <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Enaknya bisnis ini: produknya cukup dibuat{" "}
                 <strong className="font-bold">sekali,</strong> tapi bisa
                 menghasilkan{" "}
@@ -333,12 +333,12 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Berbagi Manfaat</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               <span className="block">Bukan cuma</span>
               <span className="block">berhasil di saya.</span>
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Banyak teman-teman yang langsung mempraktekkan pola ngonten
               ilustrasi faceless ini. Dan{" "}
               <strong className="font-bold">
@@ -346,19 +346,35 @@ export default async function CuanFacelessLandingPage() {
               </strong>
             </p>
 
-            <div className="w-full mt-7">
-              <Image
-                src="/cuan-faceless/v2-manfaat-final.webp"
+            <div className="w-full mt-7 grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] items-center gap-3 sm:gap-5">
+              <img
+                src="/preview/manfaat-phones-only.webp"
                 alt="Testimoni member yang pecah telor dan 1x post viewnya tembus ratusan ribu"
-                width={1280}
-                height={659}
-                className="w-full h-auto object-contain block select-none"
+                draggable={false}
+                decoding="async"
+                className="w-full h-auto aspect-[902/659] object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
+              <div className="flex flex-col items-start gap-2 sm:gap-3 text-left">
+                <p className="text-[11.5px] sm:text-[16px] leading-[1.44] sm:leading-[1.5] text-[#272D39] dark:text-[#E5E7EB]">
+                  Ada yang bersyukur <strong className="font-bold">pecah telor</strong>{" "}
+                  dan ada juga yang{" "}
+                  <strong className="font-bold">1x post viewnya 100K.</strong>
+                </p>
+                <div className="self-center w-[42px] sm:w-[72px] text-[#272D39] dark:text-[#E5E7EB]" aria-hidden="true">
+                  <svg viewBox="0 0 132 104" fill="none" className="w-full h-auto -scale-x-100">
+                    <path d="M7 93C38 92 78 73 102 22C104 18 110 21 108 26C86 78 44 98 8 96C5 95.8 5 93 7 93Z" fill="currentColor" />
+                    <path d="M78 32C90 25 101 17 109 8C111 6 115 7 115 10C115 22 117 35 122 46C123.5 49.5 119 52 116.5 49C111.5 42 109 32 108 22C100 29 91 35 82 39C78 40.5 75 34.5 78 32Z" fill="currentColor" />
+                  </svg>
+                </div>
+                <span className="cf-badge-tilted cf-font-display inline-flex items-center justify-center w-full py-1.5 sm:py-2.5 px-3 sm:px-5 rounded-[12px] sm:rounded-[14px] font-extrabold text-[13px] sm:text-[19px] tracking-[-0.02em] whitespace-nowrap select-none">
+                  Bermanfaat
+                </span>
+              </div>
             </div>
 
             <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Ini jadi bukti bahwa{" "}
                 <strong className="font-bold">
                   polanya bukan cuma jalan di akun saya, tapi juga bisa diikuti
@@ -375,12 +391,12 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Cuan Produk Digital</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               <span className="block">Tembus 156 juta</span>
               <span className="block">tanpa tampil wajah.</span>
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Ini bukti nyata hasil penjualan yang berhasil{" "}
               <strong className="font-bold">
                 saya kumpulkan hanya dalam beberapa bulan
@@ -395,13 +411,13 @@ export default async function CuanFacelessLandingPage() {
                 alt="Grafik omzet penjualan produk digital dan Lifetime Sales 156.718.800 IDR"
                 width={1280}
                 height={783}
-                className="w-full h-auto object-contain block select-none"
+                className="w-full h-auto object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
             </div>
 
             <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Alhamdulillah, lewat produk digital akhirnya{" "}
                 <strong className="font-bold">100 juta pertama saya</strong>{" "}
                 berhasil terwujud!
@@ -415,11 +431,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Apakah ini yang kamu rasakan?</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Pernah ngerasain posisi ini?
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Saya tahu persis{" "}
               <strong className="font-bold">
                 masalah yang sedang kamu hadapi saat ini:
@@ -427,7 +443,7 @@ export default async function CuanFacelessLandingPage() {
             </p>
 
             <div className="cf-card w-full mt-6 p-5 sm:p-7">
-              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-0.5" />
                   <span>
@@ -500,11 +516,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Solusi</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Memperkenalkan ruang ngonten faceless!
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Nggak perlu lagi buang waktu berbulan-bulan{" "}
               <em>trial &amp; error</em> sendirian.{" "}
               <strong className="font-bold">RUANG NGONTEN</strong> adalah sistem
@@ -515,19 +531,38 @@ export default async function CuanFacelessLandingPage() {
               Tinggal ikuti polanya!
             </p>
 
-            <div className="w-full mt-7">
-              <Image
-                src="/cuan-faceless/v2-solusi-final.webp"
-                alt="Ruang Ngonten Faceless & 30 Day Creator Challenge — 1000+ Pembaca"
-                width={1280}
-                height={548}
-                className="w-full h-auto object-contain block select-none"
+            <div className="w-full mt-7 grid grid-cols-[144px_minmax(0,1fr)] sm:grid-cols-[318px_minmax(0,1fr)] items-center gap-3.5 sm:gap-5">
+              <img
+                src="/preview/solusi-books-only.webp"
+                alt="Ebook Ruang Ngonten Faceless dan 30 Day Creator Challenge"
+                draggable={false}
+                decoding="async"
+                className="w-full h-auto aspect-[674/548] object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
+              <div className="text-left space-y-2 sm:space-y-3">
+                <p className="text-[11.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.52] text-[#272D39] dark:text-[#E5E7EB] font-normal">
+                  Semua yang kamu butuhkan untuk mulai ngonten dari nol, cukup
+                  dalam 1 ebook.
+                </p>
+                <p className="text-[11.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.52] text-[#272D39] dark:text-[#E5E7EB] font-normal">
+                  Ikuti panduan{" "}
+                  <strong className="font-bold text-[#272D39] dark:text-white">
+                    30 Day Creator Challenge
+                  </strong>
+                  , praktekkan langkah demi langkah, dan mulai perjalananmu
+                  sebagai content creator!
+                </p>
+                <div className="pt-0.5 sm:pt-1">
+                  <span className="inline-flex items-center px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-[#DCE888] text-[#272D39] text-[11px] sm:text-[15.5px] font-extrabold tracking-tight border-[1.75px] sm:border-[2px] border-[#272D39] dark:border-[#0B0D11] shadow-[2px_3px_0_#282E3B] dark:shadow-[2px_3px_0_#000000] -rotate-[1.5deg]">
+                    1000+ Pembaca
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Sudah dipercaya &amp; dipraktekkan{" "}
                 <strong className="font-bold">1.000+ kreator</strong> dengan
                 banyak <strong className="font-bold">hasil positif.</strong>
@@ -541,18 +576,18 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Tentang Panduan</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Apa itu ruang ngonten faceless?
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Ruang Ngonten Faceless adalah{" "}
               <strong className="font-bold">panduan praktis step-by-step</strong>{" "}
               untuk membantu kamu:
             </p>
 
             <div className="cf-card w-full mt-6 p-5 sm:p-7">
-              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-0.5" />
                   <span>
@@ -602,7 +637,7 @@ export default async function CuanFacelessLandingPage() {
 
             <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Intinya, semua dijelasin{" "}
                 <strong className="font-bold">step-by-step, praktikal,</strong>{" "}
                 dan{" "}
@@ -619,11 +654,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Isi ruang ngonten</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               7 fase ruang ngonten.
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Peta jalan lengkap{" "}
               <strong className="font-bold">
                 mulai ngonten hingga monetisasi dari nol:
@@ -636,13 +671,13 @@ export default async function CuanFacelessLandingPage() {
                 alt="7 Fase Isi Ruang Ngonten Faceless: Mindset Kreator Muslim, Nentuin Arah Langkah, Bangun Akun Unikmu, Riset Bahan Konten, Ayok Gass Ngonten, Produk Digital dan Monetisasi, Analisa dan Evaluasi"
                 width={1280}
                 height={1169}
-                className="w-full h-auto object-contain block select-none"
+                className="w-full h-auto object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
             </div>
 
             <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Dibahas tuntas mulai dari{" "}
                 <strong className="font-bold">
                   mindset, menentukan arah niche, membangun akun,
@@ -661,12 +696,12 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Yang didapetin</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Yang kamu dapetin.
             </h2>
 
             <div className="cf-card w-full mt-6 p-5 sm:p-7">
-              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-0.5" />
                   <span>
@@ -749,12 +784,12 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Keunggulan</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Keunggulan tutorial ini.
             </h2>
 
             <div className="cf-card w-full mt-6 p-5 sm:p-7">
-              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-0.5" />
                   <span>
@@ -842,7 +877,7 @@ export default async function CuanFacelessLandingPage() {
               </a>
               <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5 text-left">
                 <OliveCheckCircle />
-                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                   Sekali bayar,{" "}
                   <strong className="font-bold">
                     akses langsung terbuka otomatis
@@ -860,11 +895,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Bonus spesial (bisa dijual)</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               7 Bonus spesial (bisa dijual)
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Semua produk di bawah ini sudah termasuk{" "}
               <strong className="font-bold">Hak Jual Ulang (PLR),</strong>{" "}
               jadi bebas kamu jual lagi dengan keuntungan{" "}
@@ -877,13 +912,13 @@ export default async function CuanFacelessLandingPage() {
                 alt="7 Bonus Spesial (Bisa dijual): 8 Juta Produk Digital, Template Design Produk, Rekomendasi Aplikasi Editing, Bikin Foto Jadi Kartun, 1000 Contekan Hook, Teknik Cepat Bikin Konten, dan Rahasia Ngonten 10RB Views"
                 width={1280}
                 height={995}
-                className="w-full h-auto object-contain block select-none"
+                className="w-full h-auto object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
             </div>
 
             <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Cukup jual Rp 75rb ke{" "}
                 <strong className="font-bold">2 pembeli saja</strong> (atau Rp
                 50rb ke 3 orang),{" "}
@@ -901,11 +936,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Bonus spesial (personal use)</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Dilengkapi 4 bonus spesial (personal use)
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Toolkit pribadi untuk membantu kamu{" "}
               <strong className="font-bold">
                 produksi konten faceless 5x lebih cepat
@@ -919,13 +954,13 @@ export default async function CuanFacelessLandingPage() {
                 alt="4 Bonus Spesial (Personal Use): Toolkit Ubah Teks Jadi Voice Over, Faceless Style Master, Footage B-Roll Siap Pakai, dan Motion Video Faceless"
                 width={1280}
                 height={522}
-                className="w-full h-auto object-contain block select-none"
+                className="w-full h-auto object-contain block select-none dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
               />
             </div>
 
             <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Nggak perlu pusing lagi: mulai dari{" "}
                 <strong className="font-bold">toolkit voice over,</strong>{" "}
                 <strong className="font-bold">video footage siap pakai,</strong>{" "}
@@ -946,12 +981,12 @@ export default async function CuanFacelessLandingPage() {
           >
             <SectionEyebrow>Daftar sekarang!</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               <span className="block">Promo spesial</span>
               <span className="block">kuota terbatas!</span>
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[16.5px] text-[#272D39] leading-[1.55] max-w-[520px] text-balance">
+            <p className="mt-4 text-[15px] sm:text-[16.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55] max-w-[520px] text-balance">
               Amankan otomatis <strong className="font-bold">11 Bonus Spesial</strong>{" "}
               + <strong className="font-bold">Harga Promo {valueBreakdown.discountLabel}</strong>.{" "}
               Cukup investasi <strong className="font-bold">{priceLabelShort} sekali bayar</strong>{" "}
@@ -965,7 +1000,7 @@ export default async function CuanFacelessLandingPage() {
 
             {/* Value Breakdown Card — Kalau Semua Bonus Ini Dibeli Terpisah */}
             <div className="cf-card w-full max-w-[440px] sm:max-w-[480px] mx-auto mt-5 p-5 sm:p-6 flex flex-col text-left">
-              <h3 className="cf-font-display text-[17px] sm:text-[20px] font-extrabold text-[#272D39] tracking-[-0.02em] leading-snug">
+              <h3 className="cf-font-display text-[17px] sm:text-[20px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.02em] leading-snug">
                 Kalau semua bonus ini dibeli terpisah:
               </h3>
 
@@ -976,8 +1011,8 @@ export default async function CuanFacelessLandingPage() {
                     key={idx}
                     className="flex items-baseline justify-between gap-3 leading-snug"
                   >
-                    <span className="text-[#272D39]">{item.title}</span>
-                    <span className="text-[#656565] line-through decoration-[#656565]/80 tabular-nums whitespace-nowrap shrink-0">
+                    <span className="text-[#272D39] dark:text-[#E5E7EB]">{item.title}</span>
+                    <span className="text-[#656565] dark:text-[#9CA3AF] line-through decoration-[#656565]/80 dark:decoration-[#9CA3AF]/80 tabular-nums whitespace-nowrap shrink-0">
                       Rp {item.value.toLocaleString("id-ID")}
                     </span>
                   </li>
@@ -985,23 +1020,23 @@ export default async function CuanFacelessLandingPage() {
               </ul>
 
               {/* Subtotal Bonus + Ebook Utama */}
-              <div className="mt-4 pt-3.5 border-t-[1.5px] border-dashed border-[#272D39]/25 space-y-2 text-[13.5px] sm:text-[14.5px]">
-                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39]">
+              <div className="mt-4 pt-3.5 border-t-[1.5px] border-dashed border-[#272D39]/25 dark:border-white/20 space-y-2 text-[13.5px] sm:text-[14.5px]">
+                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39] dark:text-white">
                   <span>TOTAL BONUS</span>
-                  <span className="line-through decoration-[#272D39]/70 tabular-nums whitespace-nowrap shrink-0">
+                  <span className="line-through decoration-[#272D39]/70 dark:decoration-white/70 tabular-nums whitespace-nowrap shrink-0">
                     Rp {valueBreakdown.totalBonus.toLocaleString("id-ID")}
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39]">
+                <div className="flex items-baseline justify-between gap-3 font-bold text-[#272D39] dark:text-white">
                   <span>{valueBreakdown.mainItem.title}</span>
-                  <span className="line-through decoration-[#272D39]/70 tabular-nums whitespace-nowrap shrink-0">
+                  <span className="line-through decoration-[#272D39]/70 dark:decoration-white/70 tabular-nums whitespace-nowrap shrink-0">
                     Rp {valueBreakdown.mainItem.value.toLocaleString("id-ID")}
                   </span>
                 </div>
               </div>
 
               {/* Total Value Highlight Bar */}
-              <div className="mt-4 px-3.5 sm:px-4 py-3.5 rounded-[12px] bg-[#272D39] text-[#FFFFFF] flex items-center justify-between gap-2 sm:gap-3">
+              <div className="mt-4 px-3.5 sm:px-4 py-3.5 rounded-[12px] bg-[#272D39] dark:bg-[#11151D] dark:border dark:border-white/15 text-[#FFFFFF] flex items-center justify-between gap-2 sm:gap-3">
                 <div className="flex flex-col items-start shrink-0">
                   <span className="cf-font-display font-extrabold text-[14px] sm:text-[17px] leading-tight">
                     Total Value
@@ -1022,31 +1057,31 @@ export default async function CuanFacelessLandingPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {plrPackage.highlightText &&
                 plrPackage.highlightText.trim() !== "" ? (
-                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] text-[#DCE888] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider">
+                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] dark:bg-[#11151D] dark:border dark:border-white/15 text-[#DCE888] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider">
                     {plrPackage.highlightText}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] text-[#FFFFFF] text-[12px] font-medium">
+                  <span className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[#272D39] dark:bg-[#11151D] dark:border dark:border-white/15 text-[#FFFFFF] text-[12px] font-medium">
                     Sekarang promo
                   </span>
                 )}
                 {plrPackage.discountLabel && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[7px] bg-[#FF6C6D]/12 text-[#FF6C6D] font-bold text-[12px] sm:text-[13px] uppercase tracking-wide">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[7px] bg-[#FF6C6D]/12 dark:bg-[#FF6C6D]/20 text-[#FF6C6D] dark:text-[#FCA5A5] font-bold text-[12px] sm:text-[13px] uppercase tracking-wide">
                     {plrPackage.discountLabel}
                   </span>
                 )}
               </div>
 
               {/* Package Title & Description */}
-              <h3 className="cf-font-display mt-3 text-[21px] sm:text-[25px] font-extrabold text-[#272D39] tracking-[-0.025em] leading-tight">
+              <h3 className="cf-font-display mt-3 text-[21px] sm:text-[25px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.025em] leading-tight">
                 {plrPackage.name}
               </h3>
 
               {plrPackage.desc && (
-                <p className="mt-1.5 text-[13.5px] sm:text-[14.5px] text-[#272D39]/80 leading-[1.5]">
+                <p className="mt-1.5 text-[13.5px] sm:text-[14.5px] text-[#272D39]/80 dark:text-[#D1D5DB] leading-[1.5]">
                   {highlightCardPhrases(plrPackage.desc).map((seg, i) =>
                     seg.bold ? (
-                      <strong key={i} className="font-bold text-[#272D39]">
+                      <strong key={i} className="font-bold text-[#272D39] dark:text-white">
                         {seg.text}
                       </strong>
                     ) : (
@@ -1058,11 +1093,11 @@ export default async function CuanFacelessLandingPage() {
 
               {/* Price & Period Row */}
               <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-2.5">
-                <span className="cf-font-display font-extrabold text-[32px] sm:text-[42px] text-emerald-600 tracking-[-0.025em] leading-none">
+                <span className="cf-font-display font-extrabold text-[32px] sm:text-[42px] text-emerald-600 dark:text-emerald-400 tracking-[-0.025em] leading-none">
                   Rp {plrPackage.price.toLocaleString("id-ID")}
                 </span>
                 {plrPackage.periodLabel && (
-                  <span className="text-[12.5px] sm:text-[14px] font-semibold text-[#656565]">
+                  <span className="text-[12.5px] sm:text-[14px] font-semibold text-[#656565] dark:text-[#9CA3AF]">
                     / {plrPackage.periodLabel}
                   </span>
                 )}
@@ -1071,15 +1106,15 @@ export default async function CuanFacelessLandingPage() {
               {/* Strikethrough Total & Akses Selamanya di bawahnya */}
               <div className="mt-2 flex flex-col items-start gap-0.5">
                 {valueBreakdown.totalValue > plrPackage.price && (
-                  <span className="text-[13px] sm:text-[14px] font-medium text-[#656565]">
+                  <span className="text-[13px] sm:text-[14px] font-medium text-[#656565] dark:text-[#9CA3AF]">
                     Total{" "}
-                    <span className="line-through decoration-[#656565] decoration-[1.5px]">
+                    <span className="line-through decoration-[#656565] dark:decoration-[#9CA3AF] decoration-[1.5px]">
                       Rp {valueBreakdown.totalValue.toLocaleString("id-ID")}
                     </span>
                   </span>
                 )}
                 {plrPackage.subBillingText && (
-                  <span className="text-[13px] sm:text-[14px] font-bold text-emerald-600">
+                  <span className="text-[13px] sm:text-[14px] font-bold text-emerald-600 dark:text-emerald-400">
                     {plrPackage.subBillingText}
                   </span>
                 )}
@@ -1087,8 +1122,8 @@ export default async function CuanFacelessLandingPage() {
 
               {/* Expanded Features List */}
               {expandedPlrFeatures.length > 0 && (
-                <div className="mt-4 pt-4 border-t-[1.5px] border-dashed border-[#272D39]/25">
-                  <ul className="space-y-2.5 text-[13.5px] sm:text-[14.5px] text-[#272D39] leading-[1.45]">
+                <div className="mt-4 pt-4 border-t-[1.5px] border-dashed border-[#272D39]/25 dark:border-white/20">
+                  <ul className="space-y-2.5 text-[13.5px] sm:text-[14.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.45]">
                     {expandedPlrFeatures.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
                         <OliveCheckCircle className="mt-0.5" />
@@ -1107,7 +1142,7 @@ export default async function CuanFacelessLandingPage() {
                           {item.badgeType === "sellable" && (
                             <>
                               {" "}
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-300/90 font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-300/90 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60 font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
                                 {item.badgeText}
                               </span>
                             </>
@@ -1115,7 +1150,7 @@ export default async function CuanFacelessLandingPage() {
                           {item.badgeType === "personal" && (
                             <>
                               {" "}
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-300/90 font-semibold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-300/90 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-700/60 font-semibold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
                                 {item.badgeText}
                               </span>
                             </>
@@ -1123,7 +1158,7 @@ export default async function CuanFacelessLandingPage() {
                           {item.badgeType === "lifetime" && (
                             <>
                               {" "}
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCE888] text-[#272D39] border border-[#272D39]/35 font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCE888] text-[#272D39] border border-[#272D39]/35 dark:border-[#0B0D11] font-bold text-[10.5px] sm:text-[11px] leading-tight align-middle whitespace-nowrap">
                                 {item.badgeText}
                               </span>
                             </>
@@ -1145,7 +1180,7 @@ export default async function CuanFacelessLandingPage() {
               </Link>
 
               {/* Micro-Trust Guarantee Note */}
-              <p className="mt-4 text-center text-[12px] sm:text-[13px] font-medium text-[#656565] leading-relaxed">
+              <p className="mt-4 text-center text-[12px] sm:text-[13px] font-medium text-[#656565] dark:text-[#9CA3AF] leading-relaxed">
                 Akses langsung terbuka otomatis setelah bayar • QRIS, Transfer
                 Bank &amp; E-Wallet
               </p>
@@ -1158,11 +1193,11 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>FAQ!</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               Yang sering ditanyain.
             </h2>
 
-            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] leading-[1.55]">
+            <p className="mt-4 text-[15px] sm:text-[17px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
               Biar makin yakin sebelum daftar, ini jawaban atas pertanyaan yang
               paling sering masuk:
             </p>
@@ -1173,10 +1208,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Gaptek &amp; belum pernah ngonten, bisa ikut?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       <strong className="font-bold">Bisa banget.</strong> Saya
                       pun awalnya mulai dari super gaptek. Semua materi disusun
                       pelan dari dasar pakai bahasa sehari-hari. Kalau mentok,
@@ -1189,10 +1224,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Apakah beneran cukup 1x bayar?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       Benar, cukup{" "}
                       <strong className="font-bold">
                         sekali bayar di awal.
@@ -1207,10 +1242,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Apakah prakteknya bisa kalau cuma pakai HP?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       Insyaallah{" "}
                       <strong className="font-bold">bisa 100%.</strong> Mulai
                       dari riset konten, bikin aset visual faceless, sampai
@@ -1224,10 +1259,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Bagaimana kalau follower IG saya masih 0?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       <strong className="font-bold">
                         Justru materi ini dirancang untuk akun baru!
                       </strong>{" "}
@@ -1243,10 +1278,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Habis bayar, akses materinya kapan diterima?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       <strong className="font-bold">
                         Langsung aktif otomatis detik itu juga!
                       </strong>{" "}
@@ -1261,10 +1296,10 @@ export default async function CuanFacelessLandingPage() {
                 <div className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-1" />
                   <div className="flex-1 flex flex-col items-start gap-2">
-                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
+                    <h3 className="inline-block px-4 py-1.5 rounded-tl-[14px] rounded-tr-[14px] rounded-br-[14px] rounded-bl-none bg-[#272D39] dark:bg-[#2C3545] dark:border dark:border-white/15 text-[#FFFFFF] font-bold text-[14.5px] sm:text-[16px] leading-snug">
                       Apakah pemula beneran punya peluang berhasil?
                     </h3>
-                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] leading-[1.55]">
+                    <p className="text-[14.5px] sm:text-[15.5px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.55]">
                       Hasil tiap orang tentu kembali pada konsistensi ikhtiar
                       dan izin Allah SWT. Tapi di sini{" "}
                       <strong className="font-bold">
@@ -1293,13 +1328,13 @@ export default async function CuanFacelessLandingPage() {
           <section className="w-full flex flex-col items-start text-left">
             <SectionEyebrow>Mulai sekarang</SectionEyebrow>
 
-            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
+            <h2 className="cf-font-display cf-heading-shadow mt-4 text-[28px] sm:text-[42px] font-extrabold text-[#272D39] dark:text-white tracking-[-0.03em] leading-[1.1] sm:leading-[1.08]">
               <span className="block">Kenapa harus ambil</span>
               <span className="block">hari ini, bukan nanti?</span>
             </h2>
 
             <div className="cf-card w-full mt-6 p-5 sm:p-7">
-              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] leading-[1.5]">
+              <ul className="space-y-3.5 text-[14.5px] sm:text-[16px] text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 <li className="flex items-start gap-3">
                   <OliveCheckCircle className="mt-0.5" />
                   <span>
@@ -1345,7 +1380,7 @@ export default async function CuanFacelessLandingPage() {
 
             <div className="cf-dashed-box w-full mt-6 px-5 sm:px-7 py-4 flex items-center gap-3.5">
               <OliveCheckCircle />
-              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+              <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                 Panduan lengkap, produk siap jual, dan bimbingan private sudah
                 menunggumu.{" "}
                 <strong className="font-bold">
@@ -1363,7 +1398,7 @@ export default async function CuanFacelessLandingPage() {
                   <svg
                     viewBox="0 0 72 90"
                     fill="none"
-                    className="cf-arrow-left w-[44px] sm:w-[54px] h-auto text-[#000000]"
+                    className="cf-arrow-left w-[44px] sm:w-[54px] h-auto text-[#000000] dark:text-[#E5E7EB]"
                   >
                     <path
                       d="M11 10L54 74"
@@ -1389,7 +1424,7 @@ export default async function CuanFacelessLandingPage() {
                   <svg
                     viewBox="0 0 52 96"
                     fill="none"
-                    className="cf-arrow-center w-[32px] sm:w-[38px] h-auto text-[#000000]"
+                    className="cf-arrow-center w-[32px] sm:w-[38px] h-auto text-[#000000] dark:text-[#E5E7EB]"
                   >
                     <path
                       d="M26 7V82"
@@ -1412,7 +1447,7 @@ export default async function CuanFacelessLandingPage() {
                   <svg
                     viewBox="0 0 72 90"
                     fill="none"
-                    className="cf-arrow-right w-[44px] sm:w-[54px] h-auto text-[#000000]"
+                    className="cf-arrow-right w-[44px] sm:w-[54px] h-auto text-[#000000] dark:text-[#E5E7EB]"
                   >
                     <path
                       d="M61 10L18 74"
@@ -1442,7 +1477,7 @@ export default async function CuanFacelessLandingPage() {
 
               <div className="cf-dashed-box w-full mt-7 px-5 sm:px-7 py-4 flex items-center gap-3.5 text-left">
                 <OliveCheckCircle />
-                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] leading-[1.5]">
+                <p className="text-[14px] sm:text-[16px] font-normal text-[#272D39] dark:text-[#E5E7EB] leading-[1.5]">
                   Pembayaran aman otomatis.{" "}
                   <strong className="font-bold">
                     Langsung akses Ruang Belajar &amp; Bimbingan WA
@@ -1455,7 +1490,7 @@ export default async function CuanFacelessLandingPage() {
         </main>
 
         {/* Bottom Footer Matching Homepage Social Pill */}
-        <GuestSocialFooterContent forceLight />
+        <GuestSocialFooterContent />
       </div>
     </CuanFacelessScrollContainer>
   );

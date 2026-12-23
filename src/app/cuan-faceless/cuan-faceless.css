@@ -19,7 +19,14 @@ html:has(.cf-outer-bg) body {
   overscroll-behavior-y: none;
   overscroll-behavior-x: none;
   background-color: #EEF0F4;
+  color-scheme: only light;
   scroll-behavior: smooth;
+}
+
+html.dark:has(.cf-outer-bg),
+html.dark:has(.cf-outer-bg) body {
+  background-color: #0D0F13;
+  color-scheme: only dark;
 }
 
 .cf-font-display {
@@ -37,6 +44,13 @@ html:has(.cf-outer-bg) body {
     linear-gradient(to bottom, rgba(39, 45, 57, 0.06) 1px, transparent 1px);
   background-size: calc(100% / 14) 28px;
   background-position: -1px 0;
+}
+
+html.dark .cf-grid-bg {
+  background-color: #14161B;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
 }
 
 @media (min-width: 640px) {
@@ -61,6 +75,12 @@ html:has(.cf-outer-bg) body {
   touch-action: pan-y pinch-zoom;
   -webkit-overflow-scrolling: auto;
   background-color: #EEF0F4;
+  color-scheme: only light;
+}
+
+html.dark .cf-outer-bg {
+  background-color: #0D0F13;
+  color-scheme: only dark;
 }
 
 .cf-outer-bg img {
@@ -71,10 +91,18 @@ html:has(.cf-outer-bg) body {
   text-shadow: 0 2px 3px rgba(39, 45, 57, 0.14);
 }
 
+html.dark .cf-heading-shadow {
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
 .cf-eyebrow {
   background-color: #DCE888;
   color: #272D39;
   box-shadow: 0 3px 6px rgba(39, 45, 57, 0.16);
+}
+
+html.dark .cf-eyebrow {
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
 }
 
 .cf-card {
@@ -84,10 +112,43 @@ html:has(.cf-outer-bg) body {
   box-shadow: 4px 6px 0 #282E3B;
 }
 
+html.dark .cf-card {
+  background-color: #1C212B;
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.65);
+}
+
+.cf-countdown-surface {
+  background-image: radial-gradient(
+    ellipse 85% 70% at 50% 0%,
+    rgba(220, 232, 136, 0.48) 0%,
+    rgba(249, 250, 246, 0.85) 58%,
+    #FFFFFF 100%
+  );
+}
+
+html.dark .cf-countdown-surface {
+  background-image: radial-gradient(
+    ellipse 85% 70% at 50% 0%,
+    rgba(220, 232, 136, 0.16) 0%,
+    rgba(28, 33, 43, 0.94) 58%,
+    #1C212B 100%
+  );
+}
+
 .cf-dashed-box {
   background-color: #FFFFFF;
   border: 1.75px dashed #272D39;
   border-radius: 14px;
+}
+
+html.dark .cf-dashed-box {
+  background-color: #1C212B;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+html.dark .cf-grid-bg strong {
+  color: #FFFFFF;
 }
 
 @keyframes cfCtaPulseTilted {
@@ -161,6 +222,12 @@ html:has(.cf-outer-bg) body {
   border: 2px solid #272D39;
   box-shadow: 0 5px 0 #282E3B;
   transform: rotate(-1.5deg);
+}
+
+html.dark .cf-cta-btn,
+html.dark .cf-cta-btn-card,
+html.dark .cf-badge-tilted {
+  border-color: #0B0D11;
 }
 
 .cf-price-outlined {

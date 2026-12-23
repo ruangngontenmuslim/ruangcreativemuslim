@@ -82,8 +82,8 @@ function FlipUnit({
     ? "bg-[#D3DF79] text-[#272D39]"
     : "bg-[#222833] text-[#FFFFFF]";
   const outerBorder = isLime
-    ? "border-[#272D39] shadow-[0_3px_0_#282E3B]"
-    : "border-[#272D39] shadow-[0_3px_0_#191E27]";
+    ? "border-[#272D39] dark:border-[#0B0D11] shadow-[0_3px_0_#282E3B] dark:shadow-[0_3px_0_#000000]"
+    : "border-[#272D39] dark:border-white/22 shadow-[0_3px_0_#191E27] dark:shadow-[0_3px_0_#000000]";
   const seamColor = isLime ? "bg-[#272D39]/25" : "bg-black/45";
   const digitClasses =
     "font-bold text-[21px] sm:text-[25px] leading-none tabular-nums tracking-tight";
@@ -149,7 +149,7 @@ function FlipUnit({
         />
       </div>
 
-      <span className="mt-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#656565]">
+      <span className="mt-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#656565] dark:text-[#9CA3AF]">
         {label}
       </span>
     </div>
@@ -204,14 +204,10 @@ export function PromoCountdownCard() {
 
   return (
     <div
-      className="cf-card relative overflow-hidden w-full max-w-[440px] sm:max-w-[480px] mx-auto px-4 py-4 sm:py-4.5 flex flex-col items-center select-none"
-      style={{
-        backgroundImage:
-          "radial-gradient(ellipse 85% 70% at 50% 0%, rgba(220, 232, 136, 0.48) 0%, rgba(249, 250, 246, 0.85) 58%, #FFFFFF 100%)",
-      }}
+      className="cf-card cf-countdown-surface relative overflow-hidden w-full max-w-[440px] sm:max-w-[480px] mx-auto px-4 py-4 sm:py-4.5 flex flex-col items-center select-none"
     >
       {/* Compact Dark Header Pill dengan Ikon Api */}
-      <div className="relative z-10 inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-[8px] bg-[#272D39] text-[#FFFFFF] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider mb-3 shadow-xs">
+      <div className="relative z-10 inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-[8px] bg-[#272D39] dark:bg-[#11151D] dark:border dark:border-white/15 text-[#FFFFFF] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider mb-3 shadow-xs">
         <Flame className="w-3.5 h-3.5 text-[#FF6C6D] fill-[#FF6C6D] animate-pulse shrink-0" />
         <span>Promo berakhir dalam:</span>
       </div>
@@ -221,7 +217,7 @@ export function PromoCountdownCard() {
         <FlipUnit value={hoursStr} label="Jam" variant="dark" />
 
         <div className="h-[46px] sm:h-[52px] flex items-center justify-center">
-          <span className="text-[20px] sm:text-[24px] font-bold text-[#272D39] leading-none -mt-0.5">
+          <span className="text-[20px] sm:text-[24px] font-bold text-[#272D39] dark:text-[#F8FAFC] leading-none -mt-0.5">
             :
           </span>
         </div>
@@ -229,7 +225,7 @@ export function PromoCountdownCard() {
         <FlipUnit value={minutesStr} label="Menit" variant="dark" />
 
         <div className="h-[46px] sm:h-[52px] flex items-center justify-center">
-          <span className="text-[20px] sm:text-[24px] font-bold text-[#272D39] leading-none -mt-0.5">
+          <span className="text-[20px] sm:text-[24px] font-bold text-[#272D39] dark:text-[#F8FAFC] leading-none -mt-0.5">
             :
           </span>
         </div>

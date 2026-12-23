@@ -23,6 +23,14 @@ html:has(.pv-guest-shell) body {
   overscroll-behavior-y: none;
   overscroll-behavior-x: none;
   scroll-behavior: smooth;
+  background-color: #eef0f4;
+  color-scheme: only light;
+}
+
+html.dark:has(.pv-guest-shell),
+html.dark:has(.pv-guest-shell) body {
+  background-color: #0d0f13;
+  color-scheme: only dark;
 }
 
 .pv-guest-shell {
@@ -40,10 +48,12 @@ html:has(.pv-guest-shell) body {
   touch-action: pan-y pinch-zoom;
   -webkit-overflow-scrolling: auto;
   background-color: #eef0f4;
+  color-scheme: only light;
 }
 
 html.dark .pv-guest-shell {
   background-color: #0d0f13;
+  color-scheme: only dark;
 }
 
 .pv-guest-shell img {

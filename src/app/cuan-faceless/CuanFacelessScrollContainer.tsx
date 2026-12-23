@@ -14,7 +14,7 @@ export function CuanFacelessScrollContainer({
   children,
 }: CuanFacelessScrollContainerProps) {
   return (
-    <LockedViewportScrollContainer className="cf-outer-bg cf-font-body w-full text-[#272D39] selection:bg-[#DCE888] selection:text-[#272D39]">
+    <LockedViewportScrollContainer className="cf-outer-bg cf-font-body w-full text-[#272D39] dark:text-[#F8FAFC] selection:bg-[#DCE888] selection:text-[#272D39]">
       {children}
     </LockedViewportScrollContainer>
   );
