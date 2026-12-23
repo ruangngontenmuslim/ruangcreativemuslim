@@ -263,11 +263,11 @@ function GuestHomeContent({
       <Suspense fallback={null}>
         <GuestHomeSearchSync onSync={handleSearchSync} />
       </Suspense>
-      {/* Centered 500px Rigid Box-Grid Canvas matching cuan-faceless lock structure */}
-      <div className="preview-canvas-bg mx-auto w-full max-w-[500px] min-h-full sm:border-x border-[#272D39]/15 dark:border-white/10 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
+      {/* Centered 680px Rigid Box-Grid Canvas matching cuan-faceless lock structure */}
+      <div className="preview-canvas-bg mx-auto w-full max-w-[680px] min-h-full sm:border-x border-[#272D39]/15 dark:border-white/10 shadow-[0_0_40px_rgba(39,45,57,0.06)] flex flex-col justify-between overflow-x-clip">
         <div
           ref={canvasWrapRef}
-          className="relative w-full px-4 sm:px-6 pt-6 sm:pt-7 pb-8 flex flex-col gap-7 select-none"
+          className="relative w-full px-4 sm:px-9 pt-6 sm:pt-8 pb-8 sm:pb-10 flex flex-col gap-7 sm:gap-8 select-none"
         >
         {/* Dynamic Figma Selection Box */}
         <FigmaSelectionOverlay
@@ -279,7 +279,7 @@ function GuestHomeContent({
             TOP HEADER + HERO GRID (Enough top room for visible Olive lanyard strap)
            ============================================================== */}
         <section className="relative">
-          <div className="grid grid-cols-[1fr_auto] gap-x-3 items-start">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-7 items-start">
             {/* LEFT COLUMN: Clean Text-Only Topbar Pill + Speech Bubble + Hero Copy */}
             <div className="min-w-0 flex flex-col items-start text-left">
               {/* Row 1: Text-Only Topbar Pill + cuan-faceless Lime Login CTA */}
@@ -293,7 +293,7 @@ function GuestHomeContent({
                     }}
                     className="flex items-center shrink-0 group"
                   >
-                    <span className="font-extrabold text-[11px] sm:text-[13.5px] tracking-[-0.025em] sm:tracking-tight text-[#272D39] dark:text-white whitespace-nowrap group-hover:opacity-75">
+                    <span className="font-extrabold text-[11px] sm:text-[14.5px] tracking-[-0.025em] sm:tracking-tight text-[#272D39] dark:text-white whitespace-nowrap group-hover:opacity-75">
                       ruangcreativemuslim
                     </span>
                   </Link>
@@ -319,7 +319,7 @@ function GuestHomeContent({
                   type="button"
                   onClick={handleOpenPricing}
                   title="Lihat promo terbaru"
-                  className={`relative inline-flex items-center px-3.5 py-1.5 rounded-[10px] text-[12px] sm:text-[13px] font-bold tracking-tight transition-colors duration-300 cursor-pointer ${currentPhase.bgClass}`}
+                  className={`relative inline-flex items-center px-3 sm:px-3.5 py-1.5 rounded-[10px] text-[11px] sm:text-[13px] font-bold tracking-tight transition-colors duration-300 cursor-pointer ${currentPhase.bgClass}`}
                 >
                   <span className="pv-caret inline-block w-[1.5px] h-[13px] bg-current opacity-85 mr-1.5" />
                   <span className="whitespace-nowrap">
@@ -334,18 +334,18 @@ function GuestHomeContent({
 
               {/* Contrast Hero Headline + Aligned Subheadline alongside lower Name Tag */}
               <h1 className="text-left">
-                <span className="pv-serif-italic block whitespace-nowrap text-[clamp(21px,5.3vw,30px)] leading-[1.15] tracking-[-0.02em] text-[#272D39]/85 dark:text-[#D1D5DB] mb-1.5">
+                <span className="pv-serif-italic block whitespace-nowrap text-[clamp(22px,5.5vw,31px)] sm:text-[36px] leading-[1.15] tracking-[-0.02em] text-[#272D39]/85 dark:text-[#D1D5DB] mb-1.5">
                   ngonten faceless
                 </span>
                 <span
                   ref={defaultSelRef}
-                  className="inline-block whitespace-nowrap font-extrabold text-[40px] sm:text-[52px] leading-[0.95] tracking-[-0.04em] text-[#272D39] dark:text-white pr-1"
+                  className="inline-block whitespace-nowrap font-extrabold text-[clamp(31px,7.8vw,46px)] sm:text-[58px] leading-[0.98] tracking-[-0.045em] text-[#272D39] dark:text-white pr-1 pb-1.5"
                 >
                   dari nol.
                 </span>
               </h1>
 
-              <div className="mt-2.5 sm:mt-3 text-left space-y-0.5 text-[12.5px] sm:text-[13.5px] leading-[1.45]">
+              <div className="mt-2.5 sm:mt-3.5 text-left space-y-0.5 text-[12.5px] sm:text-[15px] leading-[1.48] sm:max-w-[390px]">
                 <p className="text-[#272D39]/75 dark:text-[#9CA3AF]">
                   Bingung mulai ngonten faceless?
                 </p>
@@ -369,7 +369,7 @@ function GuestHomeContent({
             CENTERED LIVE FOLLOWER & MEMBER SOCIAL PROOF ABOVE # Promo (always 1 line)
            ============================================================== */}
         <div className="flex justify-center -my-1">
-          <div className="inline-flex flex-nowrap items-center justify-center whitespace-nowrap gap-1.5 sm:gap-3.5 rounded-[14px] bg-white dark:bg-[#1C212B] border-[1.75px] border-[#272D39] dark:border-white/20 px-3 sm:px-5 py-2 sm:py-2.5 text-[11px] sm:text-[14px] font-semibold text-[#272D39]/80 dark:text-[#D1D5DB] shadow-[0_3px_0_#282E3B]">
+          <div className="inline-flex flex-nowrap items-center justify-center whitespace-nowrap gap-1.5 sm:gap-4 rounded-[14px] bg-white dark:bg-[#1C212B] border-[1.75px] border-[#272D39] dark:border-white/20 px-3 sm:px-7 py-2 sm:py-2.5 text-[11px] sm:text-[14px] font-semibold text-[#272D39]/80 dark:text-[#D1D5DB] shadow-[0_3px_0_#282E3B]">
             <span className="inline-flex items-center gap-1 sm:gap-1.5 text-[#768D32] dark:text-[#DCE888] font-extrabold uppercase tracking-wide shrink-0">
               <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#768D32] dark:bg-[#DCE888] animate-pulse" />
               LIVE
@@ -394,31 +394,59 @@ function GuestHomeContent({
         </div>
 
         {/* ==============================================================
-            SECTION 2: # Promo — CLEAN CUAN-FACELESS CARD (NO GRID)
+            SECTION 2: # Promo — 2-BOOK SHOWCASE + CLEAN CUAN-FACELESS CARD (NO GRID)
            ============================================================== */}
         <section>
           <FrameSectionHeading label="Promo" />
+          <div className="pv-promo-cover-wrap grid grid-cols-[144px_minmax(0,1fr)] sm:grid-cols-[318px_minmax(0,1fr)] items-center gap-3.5 sm:gap-5">
+            <img
+              src="/preview/solusi-books-only.webp"
+              alt="Ebook Ruang Ngonten Faceless dan 30 Day Creator Challenge"
+              draggable={false}
+              decoding="async"
+              className="w-full h-auto aspect-[674/548] object-contain block dark:drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]"
+            />
+            <div className="text-left space-y-2 sm:space-y-3">
+              <p className="text-[11.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.52] text-[#272D39] dark:text-[#E5E7EB] font-normal">
+                Semua yang kamu butuhkan untuk mulai ngonten dari nol, cukup
+                dalam 1 ebook.
+              </p>
+              <p className="text-[11.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.52] text-[#272D39] dark:text-[#E5E7EB] font-normal">
+                Ikuti panduan{" "}
+                <strong className="font-bold text-[#272D39] dark:text-white">
+                  30 Day Creator Challenge
+                </strong>
+                , praktekkan langkah demi langkah, dan mulai perjalananmu
+                sebagai content creator!
+              </p>
+              <div className="pt-0.5 sm:pt-1">
+                <span className="inline-flex items-center px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-[#DCE888] text-[#272D39] text-[11px] sm:text-[15.5px] font-extrabold tracking-tight border-[1.75px] sm:border-[2px] border-[#272D39] dark:border-[#0B0D11] shadow-[2px_3px_0_#282E3B] dark:shadow-[2px_3px_0_#000000] -rotate-[1.5deg]">
+                  1000+ Pembaca
+                </span>
+              </div>
+            </div>
+          </div>
           <div
             data-sel-item="true"
-            className="pv-promo-card relative p-5 sm:p-6 text-left text-[#272D39] dark:text-white"
+            className="pv-promo-card relative p-5 sm:p-7 text-left text-[#272D39] dark:text-white"
           >
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] bg-[#272D39] text-[#DCE888] text-[10.5px] font-extrabold uppercase tracking-wider mb-3">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] bg-[#272D39] text-[#DCE888] text-[10px] sm:text-[10.5px] font-extrabold uppercase tracking-wider mb-3.5">
               <span className="w-2 h-2 rounded-full bg-[#FF6C6D] animate-pulse" />
               <span>{showPromo ? promoText : "AKSES PRO"}</span>
             </div>
 
-            <h2 className="text-[20px] sm:text-[22px] font-extrabold tracking-tight leading-snug text-[#272D39] dark:text-white">
+            <h2 className="text-[19px] sm:text-[24px] font-extrabold tracking-tight leading-snug text-[#272D39] dark:text-white">
               Pilih Paket Belajar &amp; Tools AI
             </h2>
 
-            <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#272D39]/80 dark:text-white/75">
+            <p className="mt-2 text-[13.5px] sm:text-[14.5px] leading-[1.56] text-[#272D39]/80 dark:text-white/75">
               <strong className="text-[#272D39] dark:text-white font-bold">
                 Sekali bayar atau langganan hemat.
               </strong>{" "}
               Cocok untuk pemula dari nol yang mau bangun akun faceless tanpa tampil muka.
             </p>
 
-            <ul className="mt-4 pt-3.5 border-t-[1.5px] border-dashed border-[#272D39]/20 dark:border-white/15 space-y-2.5 text-[13px] font-medium text-[#272D39] dark:text-white/90">
+            <ul className="mt-4 sm:mt-4.5 pt-3.5 sm:pt-4 border-t-[1.5px] border-dashed border-[#272D39]/20 dark:border-white/15 space-y-2.5 text-[13px] sm:text-[14px] font-medium text-[#272D39] dark:text-white/90">
               {PROMO_HIGHLIGHTS.map((item) => (
                 <li key={item.title} className="flex items-start gap-2.5">
                   <span
@@ -461,7 +489,7 @@ function GuestHomeContent({
         <section className="relative">
           <FrameSectionHeading label="Produk" />
 
-          <div className="grid grid-cols-2 gap-3.5 sm:gap-4 w-full">
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-5 w-full">
             {cards.map((card) => {
               const summaryMap: Record<string, string> = {
                 "ruang-belajar": ebookCount > 0 ? `${ebookCount} e-book` : "E-book panduan",
@@ -491,17 +519,17 @@ function GuestHomeContent({
             href="/cuan-faceless"
             prefetch={true}
             data-sel-item="true"
-            className="group relative flex items-center justify-between gap-2.5 sm:gap-3 rounded-[15px] bg-[#DCE888] hover:bg-[#E4EF96] text-[#272D39] py-2.5 sm:py-3 px-3.5 sm:px-4 border-2 border-[#272D39] shadow-[4px_5px_0_#282E3B] hover:shadow-[5px_6px_0_#282E3B] -rotate-[1deg] hover:rotate-0 transition-all duration-200 cursor-pointer"
+            className="group relative flex items-center justify-between gap-2.5 sm:gap-3.5 rounded-[15px] bg-[#DCE888] hover:bg-[#E4EF96] text-[#272D39] py-2.5 sm:py-3.5 px-3.5 sm:px-5 border-2 border-[#272D39] shadow-[4px_5px_0_#282E3B] hover:shadow-[5px_6px_0_#282E3B] -rotate-[1deg] hover:rotate-0 transition-all duration-200 cursor-pointer"
           >
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 text-left">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#272D39] flex items-center justify-center shrink-0">
                 <Flame className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#DCE888]" fill="currentColor" />
               </div>
               <div className="min-w-0">
-                <div className="text-[13.5px] sm:text-[14.5px] font-extrabold tracking-tight leading-tight text-[#272D39]">
+                <div className="text-[13.5px] sm:text-[15.5px] font-extrabold tracking-tight leading-tight text-[#272D39]">
                   Strategi Faceless Creator
                 </div>
-                <div className="text-[clamp(10px,2.5vw,12px)] font-medium text-[#272D39]/80 leading-tight mt-0.5 whitespace-nowrap">
+                <div className="text-[clamp(10px,2.5vw,12px)] sm:text-[13px] font-medium text-[#272D39]/80 leading-tight mt-0.5 whitespace-nowrap">
                   Cuan dari produk digital lewat ngonten faceless
                 </div>
               </div>

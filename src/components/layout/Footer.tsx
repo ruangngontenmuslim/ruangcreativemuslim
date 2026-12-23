@@ -21,15 +21,30 @@ function FooterSearchSync({
   return null;
 }
 
-export function GuestSocialFooterContent() {
+export function GuestSocialFooterContent({
+  forceLight = false,
+}: {
+  forceLight?: boolean;
+}) {
+  const linkClass = `font-bold flex items-center gap-1.5 text-[#272D39] hover:text-[#768D32] transition-colors${
+    forceLight ? "" : " dark:text-white"
+  }`;
+  const legalLinkClass = `hover:text-[#272D39] transition-colors${
+    forceLight ? "" : " dark:hover:text-white"
+  }`;
+
   return (
     <footer className="w-full flex flex-col items-center justify-center mt-auto gap-2.5 shrink-0 px-4 pb-6 pt-2">
-      <div className="inline-flex items-center justify-center gap-4 sm:gap-5 rounded-[14px] bg-white dark:bg-[#1C212B] border-[1.75px] border-[#272D39] dark:border-white/20 px-5 py-2.5 shadow-[0_3px_0_#282E3B] text-xs">
+      <div
+        className={`inline-flex items-center justify-center gap-4 sm:gap-5 rounded-[14px] bg-white border-[1.75px] border-[#272D39] px-5 py-2.5 shadow-[0_3px_0_#282E3B] text-xs${
+          forceLight ? "" : " dark:bg-[#1C212B] dark:border-white/20"
+        }`}
+      >
         <a
           href="https://www.tiktok.com/@ruangcreativemuslim"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-bold flex items-center gap-1.5 text-[#272D39] dark:text-white hover:text-[#768D32] transition-colors"
+          className={linkClass}
         >
           <svg
             viewBox="0 0 24 24"
@@ -41,12 +56,14 @@ export function GuestSocialFooterContent() {
           </svg>
           <span>TikTok</span>
         </a>
-        <span className="text-[#272D39]/20 dark:text-white/15">|</span>
+        <span className={`text-[#272D39]/20${forceLight ? "" : " dark:text-white/15"}`}>
+          |
+        </span>
         <a
           href="https://www.instagram.com/ruangcreativemuslim/"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-bold flex items-center gap-1.5 text-[#272D39] dark:text-white hover:text-[#768D32] transition-colors"
+          className={linkClass}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -67,22 +84,24 @@ export function GuestSocialFooterContent() {
           <span>Instagram</span>
         </a>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[#6B6B6B] dark:text-gray-400">
-        <Link
-          href="/kebijakan-privasi"
-          className="hover:text-[#272D39] dark:hover:text-white transition-colors"
-        >
+      <div
+        className={`flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[#6B6B6B]${
+          forceLight ? "" : " dark:text-gray-400"
+        }`}
+      >
+        <Link href="/kebijakan-privasi" className={legalLinkClass}>
           Kebijakan Privasi
         </Link>
         <span>•</span>
-        <Link
-          href="/syarat-ketentuan"
-          className="hover:text-[#272D39] dark:hover:text-white transition-colors"
-        >
+        <Link href="/syarat-ketentuan" className={legalLinkClass}>
           Syarat &amp; Ketentuan
         </Link>
       </div>
-      <p className="text-[11px] font-medium text-[#6B6B6B] dark:text-gray-500">
+      <p
+        className={`text-[11px] font-medium text-[#6B6B6B]${
+          forceLight ? "" : " dark:text-gray-500"
+        }`}
+      >
         © 2026 @ruangcreativemuslim
       </p>
     </footer>

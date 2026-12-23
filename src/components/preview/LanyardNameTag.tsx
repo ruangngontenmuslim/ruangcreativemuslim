@@ -309,7 +309,7 @@ export function LanyardNameTag({ holderRef, scrollContainerRef }: LanyardNameTag
   };
 
   return (
-    <div className="relative select-none w-[clamp(116px,31vw,142px)] min-h-[246px] sm:min-h-[268px]">
+    <div className="relative select-none w-[clamp(116px,31vw,142px)] sm:w-[172px] min-h-[246px] sm:min-h-[308px]">
       {/* Upper pivot .ayun extending well past viewport top so strap stays visible & never detaches on pull */}
       <div
         ref={ayunRef}
@@ -393,7 +393,7 @@ export function LanyardNameTag({ holderRef, scrollContainerRef }: LanyardNameTag
             {/* Tilted RUANG CREATIVE MUSLIM Brand Sticker positioned below header strip so "ID" stays clearly visible */}
             <div
               aria-hidden="true"
-              className="absolute -right-[11px] top-[47px] z-20 w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-[9px] bg-[#DDF000] rotate-[14deg] shadow-[0_3px_0_#282E3B] overflow-hidden border-[1.75px] border-[#272D39] pointer-events-none"
+              className="absolute -right-[11px] sm:-right-[13px] top-[47px] sm:top-[56px] z-20 w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-[9px] sm:rounded-[11px] bg-[#DDF000] rotate-[14deg] shadow-[0_3px_0_#282E3B] overflow-hidden border-[1.75px] border-[#272D39] pointer-events-none"
             >
               <img
                 src="/preview/rcm-logo.png"
@@ -404,23 +404,23 @@ export function LanyardNameTag({ holderRef, scrollContainerRef }: LanyardNameTag
             </div>
 
             {/* Inner Crisp White ID Card */}
-            <div className="w-full rounded-[10px] bg-white overflow-hidden text-left">
+            <div className="w-full rounded-[10px] sm:rounded-[12px] bg-white overflow-hidden text-left">
               {/* Brand Olive Header Strip with RUANG CREATIVE MUSLIM logo + Founder ID */}
-              <div className="flex items-center gap-[4px] sm:gap-[5px] px-[6px] sm:px-[7px] py-[5px] bg-[#768D32] text-white text-[10px] sm:text-[11px] font-extrabold tracking-[-0.015em] leading-none">
+              <div className="flex items-center gap-[4px] sm:gap-[6px] px-[6px] sm:px-[9px] py-[5px] sm:py-[6px] bg-[#768D32] text-white text-[10px] sm:text-[12.5px] font-extrabold tracking-[-0.015em] leading-none">
                 <img
                   src="/preview/rcm-logo.png"
                   alt="Logo ruangcreativemuslim"
                   draggable={false}
-                  className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] rounded-[4px] object-cover shrink-0 border border-black/20 select-none"
+                  className="w-[15px] h-[15px] sm:w-[20px] sm:h-[20px] rounded-[4px] sm:rounded-[5px] object-cover shrink-0 border border-black/20 select-none"
                 />
                 <span className="truncate">Founder</span>
-                <em className="ml-auto shrink-0 not-italic text-[8.5px] sm:text-[9px] tracking-[0.14em] text-[#DCE888]">
+                <em className="ml-auto shrink-0 not-italic text-[8.5px] sm:text-[10px] tracking-[0.14em] text-[#DCE888]">
                   ID
                 </em>
               </div>
 
               {/* Balanced 1:0.92 Head-and-Shoulders Portrait Box */}
-              <div className="mx-[7px] mt-[7px] aspect-[1/0.92] rounded-[8px] overflow-hidden bg-[#272D39]">
+              <div className="mx-[7px] sm:mx-[8px] mt-[7px] sm:mt-[8px] aspect-[1/0.92] rounded-[8px] overflow-hidden bg-[#272D39]">
                 <img
                   src="/preview/angga-nametag.jpg"
                   alt="Foto Profil Abu Harits"
@@ -430,18 +430,18 @@ export function LanyardNameTag({ holderRef, scrollContainerRef }: LanyardNameTag
               </div>
 
               {/* Name & Role */}
-              <p className="px-[8px] pt-[6px] text-[13.5px] font-extrabold tracking-[-0.02em] leading-[1.05] uppercase text-[#272D39]">
+              <p className="px-[8px] sm:px-[9px] pt-[6px] sm:pt-[8px] text-[13.5px] sm:text-[16.5px] font-extrabold tracking-[-0.02em] leading-[1.05] uppercase text-[#272D39]">
                 ABU HARITS
               </p>
 
-              <span className="inline-block mx-[8px] mt-[4px] px-[5px] sm:px-[6px] py-[2px] rounded-[4px] bg-[#272D39] text-[#DCE888] text-[6.7px] sm:text-[8px] font-bold tracking-[0.04em] sm:tracking-[0.07em] uppercase leading-tight whitespace-nowrap">
+              <span className="inline-block mx-[8px] sm:mx-[9px] mt-[4px] px-[5px] sm:px-[7px] py-[2px] sm:py-[3px] rounded-[4px] sm:rounded-[5px] bg-[#272D39] text-[#DCE888] text-[6.7px] sm:text-[9px] font-bold tracking-[0.04em] sm:tracking-[0.06em] uppercase leading-tight whitespace-nowrap">
                 FACELESS CREATOR
               </span>
 
               {/* Barcode & Handle */}
-              <div className="flex items-center justify-between gap-[3px] sm:gap-[4px] px-[7px] pt-[6px] pb-[7px]">
-                <span aria-hidden="true" className="pv-barcode w-[20px] sm:w-[30px] h-[12px] shrink-0" />
-                <small className="text-[6.3px] sm:text-[7.3px] font-bold tracking-[-0.02em] text-[#6B6B6B] leading-none whitespace-nowrap">
+              <div className="flex items-center justify-between gap-[3px] sm:gap-[4px] px-[7px] sm:px-[9px] pt-[6px] sm:pt-[7px] pb-[7px] sm:pb-[9px]">
+                <span aria-hidden="true" className="pv-barcode w-[20px] sm:w-[30px] h-[12px] sm:h-[13px] shrink-0" />
+                <small className="text-[6.3px] sm:text-[8.2px] font-bold tracking-[-0.02em] text-[#6B6B6B] leading-none whitespace-nowrap">
                   @ruangcreativemuslim
                 </small>
               </div>

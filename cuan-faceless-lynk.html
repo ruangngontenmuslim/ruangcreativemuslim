@@ -1216,51 +1216,81 @@
       padding: 10px 24px;
     }
 
-    /* Footer */
+    /* Footer matching Ruang Creative Muslim Social Pill */
     .cf-footer {
       width: 100%;
-      padding: 8px 16px 32px;
+      padding: 8px 16px 42px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      font-size: 12px;
-      color: #656565;
+      gap: 10px;
+      text-align: center;
     }
 
-    .cf-footer-row {
-      display: flex;
+    .cf-social-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      border-radius: 14px;
+      background-color: #FFFFFF;
+      border: 1.75px solid #272D39;
+      padding: 10px 20px;
+      box-shadow: 0 3px 0 #282E3B;
+      font-size: 12px;
+    }
+
+    .cf-social-link {
+      font-weight: 700;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-    }
-
-    .cf-footer-brand {
-      font-weight: 700;
       color: #272D39;
       text-decoration: none;
+      transition: color 150ms ease;
     }
 
-    .cf-footer-brand:hover {
+    .cf-social-link:hover {
       color: #768D32;
+    }
+
+    .cf-social-link svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .cf-social-sep {
+      color: rgba(39, 45, 57, 0.2);
     }
 
     .cf-footer-legal {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: center;
       gap: 8px;
       font-size: 11px;
-      color: #656565;
+      font-weight: 500;
+      color: #6B6B6B;
     }
 
     .cf-footer-legal a {
-      color: #656565;
+      color: #6B6B6B;
       text-decoration: none;
+      transition: color 150ms ease;
     }
 
     .cf-footer-legal a:hover {
-      text-decoration: underline;
       color: #272D39;
+    }
+
+    .cf-footer-copy {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 500;
+      color: #6B6B6B;
     }
 
     /* Spacing helpers */
@@ -2381,17 +2411,31 @@
         </section>
       </main>
 
-      <!-- Footer -->
+      <!-- Footer Matching Ruang Creative Muslim Homepage -->
       <footer class="cf-footer">
-        <div class="cf-footer-row">
-          <span>Product by</span>
-          <a href="https://www.instagram.com/ruangcreativemuslim/" target="_blank" rel="noopener noreferrer" class="cf-footer-brand">ruangcreativemuslim</a>
+        <div class="cf-social-pill">
+          <a href="https://www.tiktok.com/@ruangcreativemuslim" target="_blank" rel="noopener noreferrer" class="cf-social-link">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3 15.28a6.34 6.34 0 0 0 10.82 4.48 6.3 6.3 0 0 0 1.86-4.48V8.42a8.18 8.18 0 0 0 4.77 1.52V6.49c-.31 0-.6.07-.86.2z" />
+            </svg>
+            <span>TikTok</span>
+          </a>
+          <span class="cf-social-sep" aria-hidden="true">|</span>
+          <a href="https://www.instagram.com/ruangcreativemuslim/" target="_blank" rel="noopener noreferrer" class="cf-social-link">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+            </svg>
+            <span>Instagram</span>
+          </a>
         </div>
         <div class="cf-footer-legal">
           <a href="https://www.ruangcreativemuslim.com/kebijakan-privasi" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a>
           <span>•</span>
           <a href="https://www.ruangcreativemuslim.com/syarat-ketentuan" target="_blank" rel="noopener noreferrer">Syarat &amp; Ketentuan</a>
         </div>
+        <p class="cf-footer-copy">© 2026 @ruangcreativemuslim</p>
       </footer>
     </div>
   </div>

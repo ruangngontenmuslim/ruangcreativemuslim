@@ -5,6 +5,7 @@ import "./cuan-faceless.css";
 import { CuanFacelessNavbar } from "./CuanFacelessNavbar";
 import { CuanFacelessScrollContainer } from "./CuanFacelessScrollContainer";
 import { PromoCountdownCard } from "./PromoCountdownCard";
+import { GuestSocialFooterContent } from "@/components/layout/Footer";
 import { getPricingPackagesAction } from "@/app/actions/pengaturan";
 import { INITIAL_PACKAGES, mergePricingConfig } from "@/lib/pricing-packages";
 import {
@@ -1453,35 +1454,8 @@ export default async function CuanFacelessLandingPage() {
           </section>
         </main>
 
-        {/* Bottom Footer Inside the Canvas */}
-        <footer className="w-full pb-8 pt-2 flex flex-col items-center justify-center gap-1 text-xs text-[#656565]">
-          <div className="flex items-center gap-1.5">
-            <span>Product by</span>
-            <a
-              href="https://www.instagram.com/ruangcreativemuslim/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-[#272D39] hover:text-[#768D32] transition-colors"
-            >
-              ruangcreativemuslim
-            </a>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-[#656565]">
-            <Link
-              href="/kebijakan-privasi"
-              className="hover:underline hover:text-[#272D39] transition-colors"
-            >
-              Kebijakan Privasi
-            </Link>
-            <span>•</span>
-            <Link
-              href="/syarat-ketentuan"
-              className="hover:underline hover:text-[#272D39] transition-colors"
-            >
-              Syarat &amp; Ketentuan
-            </Link>
-          </div>
-        </footer>
+        {/* Bottom Footer Matching Homepage Social Pill */}
+        <GuestSocialFooterContent forceLight />
       </div>
     </CuanFacelessScrollContainer>
   );

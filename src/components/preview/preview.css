@@ -71,7 +71,7 @@ html.dark .preview-outer-bg {
 
 @media (min-width: 640px) {
   .preview-canvas-bg {
-    background-size: calc(100% / 18) 27.75px;
+    background-size: calc(100% / 24) 28.25px;
     background-position: -1px 0;
   }
 }
@@ -94,6 +94,17 @@ html.dark .preview-canvas-bg {
   box-shadow:
     inset 3px 0 0 rgba(255, 255, 255, 0.2),
     inset -3px 0 0 rgba(0, 0, 0, 0.16);
+}
+
+.pv-promo-cover-wrap {
+  width: 100%;
+  margin: 14px 0 22px;
+}
+
+@media (min-width: 640px) {
+  .pv-promo-cover-wrap {
+    margin: 16px 0 24px;
+  }
 }
 
 /* Clean Promo card matching cuan-faceless .cf-card without dot grid */
@@ -162,7 +173,42 @@ html.dark .pv-holder-slot {
 }
 
 .pv-folder-mini-card {
+  width: 46px;
+  height: 52px;
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+}
+
+.pv-folder-mini-card.pv-mini-2 {
+  width: 48px;
+  height: 54px;
+}
+
+.pv-folder-mini-bar {
+  width: 24px;
+  height: 4px;
+}
+
+@media (min-width: 640px) {
+  .pv-folder-mini-card {
+    width: 68px;
+    height: 78px;
+    border-radius: 9px;
+  }
+
+  .pv-folder-mini-card.pv-mini-2 {
+    width: 72px;
+    height: 82px;
+  }
+
+  .pv-folder-mini-card svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .pv-folder-mini-bar {
+    width: 32px;
+    height: 5px;
+  }
 }
 
 .pv-folder:hover .pv-mini-1,

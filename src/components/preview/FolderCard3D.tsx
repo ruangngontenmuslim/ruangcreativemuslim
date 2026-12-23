@@ -61,17 +61,17 @@ function renderPeekingCards(cardId: string, dimmed: boolean) {
   if (cardId === "ruang-belajar") {
     return (
       <>
-        <div className="pv-folder-mini-card pv-mini-1 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-1 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
           <BookOpen className={`w-4 h-4 ${dimmed ? iconCls : "text-[#0A78C8]"}`} />
-          <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-2 w-[48px] h-[54px] rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
+        <div className="pv-folder-mini-card pv-mini-2 rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
           <FileText className={`w-4 h-4 ${dimmed ? iconCls : "text-[#085A9E]"}`} />
-          <div className="w-6 h-1 rounded-full bg-blue-100 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-blue-100 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-3 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-3 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
           <Sparkles className={`w-4 h-4 ${dimmed ? iconCls : "text-amber-500"}`} />
-          <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
         </div>
       </>
     );
@@ -80,17 +80,17 @@ function renderPeekingCards(cardId: string, dimmed: boolean) {
   if (cardId === "ruang-ngonten") {
     return (
       <>
-        <div className="pv-folder-mini-card pv-mini-1 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-1 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
           <Sparkles className={`w-4 h-4 ${dimmed ? iconCls : "text-[#8638E5]"}`} />
-          <div className="w-6 h-1 rounded-full bg-purple-100 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-purple-100 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-2 w-[48px] h-[54px] rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
+        <div className="pv-folder-mini-card pv-mini-2 rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
           <Calendar className={`w-4 h-4 ${dimmed ? iconCls : "text-[#6B2BBF]"}`} />
-          <div className="w-6 h-1 rounded-full bg-purple-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-purple-200 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-3 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-3 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
           <FileText className={`w-4 h-4 ${dimmed ? iconCls : "text-violet-500"}`} />
-          <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
         </div>
       </>
     );
@@ -99,17 +99,17 @@ function renderPeekingCards(cardId: string, dimmed: boolean) {
   if (cardId === "ruang-riset") {
     return (
       <>
-        <div className="pv-folder-mini-card pv-mini-1 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-1 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
           <Search className={`w-4 h-4 ${dimmed ? iconCls : "text-[#0A8A47]"}`} />
-          <div className="w-6 h-1 rounded-full bg-emerald-100 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-emerald-100 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-2 w-[48px] h-[54px] rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
+        <div className="pv-folder-mini-card pv-mini-2 rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
           <LineChart className={`w-4 h-4 ${dimmed ? iconCls : "text-emerald-600"}`} />
-          <div className="w-6 h-1 rounded-full bg-emerald-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-emerald-200 mt-1.5" />
         </div>
-        <div className="pv-folder-mini-card pv-mini-3 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
+        <div className="pv-folder-mini-card pv-mini-3 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
           <Sparkles className={`w-4 h-4 ${dimmed ? iconCls : "text-teal-600"}`} />
-          <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+          <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
         </div>
       </>
     );
@@ -117,17 +117,17 @@ function renderPeekingCards(cardId: string, dimmed: boolean) {
 
   return (
     <>
-      <div className="pv-folder-mini-card pv-mini-1 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
+      <div className="pv-folder-mini-card pv-mini-1 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 -rotate-[5deg] translate-y-[4px]">
         <Bot className={`w-4 h-4 ${dimmed ? iconCls : "text-[#D33A1C]"}`} />
-        <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+        <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
       </div>
-      <div className="pv-folder-mini-card pv-mini-2 w-[48px] h-[54px] rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
+      <div className="pv-folder-mini-card pv-mini-2 rounded-[7px] bg-white border border-black/10 shadow-md flex flex-col items-center justify-center p-1 z-[1]">
         <Sparkles className={`w-4 h-4 ${dimmed ? iconCls : "text-orange-500"}`} />
-        <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+        <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
       </div>
-      <div className="pv-folder-mini-card pv-mini-3 w-[46px] h-[52px] rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
+      <div className="pv-folder-mini-card pv-mini-3 rounded-[7px] bg-white border border-black/10 shadow-sm flex flex-col items-center justify-center p-1 rotate-[6deg] translate-y-[4px]">
         <FileText className={`w-4 h-4 ${dimmed ? iconCls : "text-rose-500"}`} />
-        <div className="w-6 h-1 rounded-full bg-gray-200 mt-1.5" />
+        <div className="pv-folder-mini-bar rounded-full bg-gray-200 mt-1.5" />
       </div>
     </>
   );
@@ -168,33 +168,33 @@ export function FolderCard3D({
   };
 
   const innerContent = (
-    <div className="pv-folder pv-folder-stage relative w-full pt-5 select-none">
+    <div className="pv-folder pv-folder-stage relative w-full pt-5 sm:pt-7 select-none">
       {/* Top Folder Back Tab */}
       <div
         style={{ backgroundColor: palette.tab }}
-        className="relative h-[24px] w-[48%] rounded-t-[10px] shadow-xs"
+        className="relative h-[24px] sm:h-[28px] w-[48%] sm:w-[46%] rounded-t-[10px] sm:rounded-t-[12px] shadow-xs"
       />
 
       {/* Folder Back Pocket + Peeking Mini Cards */}
       <div
         style={{ backgroundColor: palette.tab }}
-        className="relative -mt-[2px] h-[26px] w-full rounded-tr-[14px]"
+        className="relative -mt-[2px] h-[26px] sm:h-[32px] w-full rounded-tr-[14px] sm:rounded-tr-[16px]"
       >
-        <div className="absolute inset-x-3 -top-[22px] flex items-end justify-center gap-1 pointer-events-none">
+        <div className="absolute inset-x-3 -top-[22px] sm:-top-[34px] flex items-end justify-center gap-1 sm:gap-[7px] pointer-events-none">
           {renderPeekingCards(card.id, isDisabledForPublic)}
         </div>
       </div>
 
       {/* Top-Right Status Badge */}
       {isAdminPreviewLocked ? (
-        <span className="absolute top-[6px] right-2 z-20 rounded-full px-2 py-[3px] text-[8.5px] font-extrabold uppercase tracking-wider bg-[#FFE7A0] text-[#5E4200] border border-[#EAB308]/40 shadow-xs">
+        <span className="absolute top-[6px] sm:top-[8px] right-2 sm:right-2.5 z-20 rounded-full px-2 sm:px-2.5 py-[3px] sm:py-[4px] text-[8.5px] sm:text-[9.5px] font-extrabold uppercase tracking-wider bg-[#FFE7A0] text-[#5E4200] border border-[#EAB308]/40 shadow-xs">
           NONAKTIF (ADMIN)
         </span>
       ) : (
         card.showBadge &&
         card.badgeText && (
           <span
-            className={`absolute top-[6px] right-2 z-20 rounded-full px-2 py-[3px] text-[8.5px] font-extrabold uppercase tracking-wider shadow-xs ${
+            className={`absolute top-[6px] sm:top-[8px] right-2 sm:right-2.5 z-20 rounded-full px-2 sm:px-2.5 py-[3px] sm:py-[4px] text-[8.5px] sm:text-[9.5px] font-extrabold uppercase tracking-wider shadow-xs ${
               isPublicLocked
                 ? "bg-gray-200 text-gray-600"
                 : "bg-[#FFC31A] text-[#1E1E1E]"
@@ -205,25 +205,25 @@ export function FolderCard3D({
         )
       )}
 
-      {/* Front Folder Flap (taller reference proportion + single-line mobile titles) */}
+      {/* Front Folder Flap (680px proportional height + crisp single-line titles) */}
       <div
         style={{
           background: palette.bodyGradient,
           borderColor: palette.border,
         }}
-        className="pv-folder-flap relative z-10 -mt-[12px] min-h-[112px] sm:min-h-[122px] rounded-[14px] border px-3 sm:px-4 pt-4 pb-3.5 sm:pb-4.5 flex flex-col justify-end text-left text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.28)]"
+        className="pv-folder-flap relative z-10 -mt-[12px] min-h-[112px] sm:min-h-[176px] rounded-[14px] sm:rounded-[16px] border px-3 sm:px-[22px] pt-4 sm:pt-[22px] pb-3.5 sm:pb-[24px] flex flex-col justify-end text-left text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.28)]"
       >
         <div className="flex items-center justify-between gap-1">
-          <h3 className="text-[clamp(11.5px,3.1vw,15.5px)] sm:text-[15.5px] font-extrabold tracking-[-0.025em] sm:tracking-tight leading-snug whitespace-nowrap">
+          <h3 className="text-[clamp(11.5px,3.1vw,15.5px)] sm:text-[18px] font-extrabold tracking-[-0.025em] sm:tracking-tight leading-snug whitespace-nowrap">
             {card.title}
           </h3>
           {!isPublicLocked && (
-            <span className="text-xs opacity-85 font-bold transition-transform duration-200 group-hover:translate-x-0.5 shrink-0">
+            <span className="text-xs sm:text-[15px] opacity-85 font-bold transition-transform duration-200 group-hover:translate-x-0.5 shrink-0">
               →
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11px] sm:text-[12px] font-medium leading-snug text-white/85 truncate">
+        <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-[13.5px] font-medium leading-snug text-white/85 truncate">
           {summaryText}
         </p>
       </div>
