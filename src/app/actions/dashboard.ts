@@ -80,6 +80,7 @@ async function calculateDashboardStats() {
     activeBelajarCount,
     activeNgontenCount,
     activeAutomationCount,
+    activeThreadsCount,
     activeRisetCount,
   ] = await Promise.all([
     prisma.user.count().catch(() => 0),
@@ -93,6 +94,7 @@ async function calculateDashboardStats() {
             { hasProBook: true },
             { proToolsExpiredAt: { gt: now } },
             { proRisetExpiredAt: { gt: now } },
+            { proThreadsExpiredAt: { gt: now } },
             {
               AND: [
                 { proAutomationExpiredAt: { gt: now } },
@@ -106,6 +108,9 @@ async function calculateDashboardStats() {
                           "PRO_AUTOMATION",
                           "PRO_AUTO_3M",
                           "PRO_AUTO_1Y",
+                          "PRO_THREADS",
+                          "PRO_THREADS_3M",
+                          "PRO_THREADS_1Y",
                           "PRO_PLUS",
                           "PRO_PLUS_1Y",
                         ],
@@ -264,6 +269,31 @@ async function calculateDashboardStats() {
                       status: "SUCCESS",
                       paymentMethod: { not: "FREE_CLAIM" },
                       orderType: { in: ["PRO_AUTOMATION", "PRO_AUTO_3M", "PRO_AUTO_1Y", "PRO_PLUS", "PRO_PLUS_1Y"] },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      })
+      .catch(() => 0),
+
+    prisma.user
+      .count({
+        where: {
+          role: { not: "FREE" },
+          OR: [
+            { role: "ADMIN" },
+            {
+              AND: [
+                { proThreadsExpiredAt: { gt: now } },
+                {
+                  orders: {
+                    some: {
+                      status: "SUCCESS",
+                      paymentMethod: { not: "FREE_CLAIM" },
+                      orderType: { in: ["PRO_THREADS", "PRO_THREADS_3M", "PRO_THREADS_1Y"] },
                     },
                   },
                 },
@@ -440,6 +470,7 @@ async function calculateDashboardStats() {
       belajar: activeBelajarCount,
       ngonten: activeNgontenCount,
       automation: activeAutomationCount,
+      threads: activeThreadsCount,
       riset: activeRisetCount,
     },
   };
@@ -588,6 +619,7 @@ async function fetchAllDashboardUsersData() {
           hasProBook: true,
           proToolsExpiredAt: true,
           proAutomationExpiredAt: true,
+          proThreadsExpiredAt: true,
           proRisetExpiredAt: true,
           orders: {
             take: 10,
@@ -690,7 +722,7 @@ export async function getAllDashboardUsersAction(forceFresh = false) {
 
 export async function adminUpdateUserAccessAction(params: {
   userId: string;
-  target: "book" | "tools" | "automation" | "riset" | "plus" | "revoke_all";
+  target: "book" | "tools" | "automation" | "threads" | "riset" | "plus" | "revoke_all";
   mode: "grant" | "revoke";
   days?: number;
 }) {
@@ -717,6 +749,7 @@ export async function adminUpdateUserAccessAction(params: {
         hasProBook: true,
         proToolsExpiredAt: true,
         proAutomationExpiredAt: true,
+        proThreadsExpiredAt: true,
         proRisetExpiredAt: true,
       },
     });
@@ -732,6 +765,7 @@ export async function adminUpdateUserAccessAction(params: {
       updateData.hasProBook = false;
       updateData.proToolsExpiredAt = null;
       updateData.proAutomationExpiredAt = null;
+      (updateData as any).proThreadsExpiredAt = null;
       updateData.proRisetExpiredAt = null;
       if (user.role !== "ADMIN") {
         updateData.role = "FREE";
@@ -753,6 +787,14 @@ export async function adminUpdateUserAccessAction(params: {
       updateData.proAutomationExpiredAt =
         mode === "grant"
           ? addDurationToExpiry(user.proAutomationExpiredAt, days, now)
+          : null;
+      if (mode === "grant" && user.role !== "ADMIN") {
+        updateData.role = "PRO";
+      }
+    } else if (target === "threads") {
+      (updateData as any).proThreadsExpiredAt =
+        mode === "grant"
+          ? addDurationToExpiry((user as any).proThreadsExpiredAt, days, now)
           : null;
       if (mode === "grant" && user.role !== "ADMIN") {
         updateData.role = "PRO";
@@ -797,6 +839,8 @@ export async function adminUpdateUserAccessAction(params: {
           ? "PRO_TOOLS"
           : target === "automation"
           ? "PRO_AUTOMATION"
+          : target === "threads"
+          ? "PRO_THREADS"
           : target === "riset"
           ? "PRO_RISET_1M"
           : "PRO_PLUS";
@@ -822,6 +866,7 @@ export async function adminUpdateUserAccessAction(params: {
         hasProBook: true,
         proToolsExpiredAt: true,
         proAutomationExpiredAt: true,
+        proThreadsExpiredAt: true,
         proRisetExpiredAt: true,
         orders: {
           where: { status: "SUCCESS" },
@@ -884,6 +929,7 @@ export async function adminUpdateUserAccessAction(params: {
           hasProBook: updatedDbUser.hasProBook,
           proToolsExpiredAt: updatedDbUser.proToolsExpiredAt,
           proAutomationExpiredAt: updatedDbUser.proAutomationExpiredAt,
+          proThreadsExpiredAt: (updatedDbUser as any).proThreadsExpiredAt,
           proRisetExpiredAt: updatedDbUser.proRisetExpiredAt,
           subStatus: updatedSubStatus,
         })

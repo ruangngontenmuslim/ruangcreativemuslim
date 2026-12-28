@@ -44,7 +44,7 @@ function HomeContent({
   const promoText = pricingConfig.promoBanner?.text || "PROMO hingga 95%";
   const showPromo = pricingConfig.promoBanner?.show !== false;
   const cards = initialCards && initialCards.length > 0 ? initialCards : DEFAULT_HOMEPAGE_CARDS;
-  const validCategories: PricingCategoryKey[] = ["ebook", "tools", "automation", "riset", "plus"];
+  const validCategories: PricingCategoryKey[] = ["ebook", "tools", "automation", "threads", "riset", "plus"];
   const catParam = searchParams.get("cat") as PricingCategoryKey | null;
   const [selectedPricingCategory, setSelectedPricingCategory] =
     useState<PricingCategoryKey>(

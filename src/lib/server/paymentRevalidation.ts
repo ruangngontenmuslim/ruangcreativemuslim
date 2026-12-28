@@ -22,7 +22,7 @@ function resolveAffectedPaths(orderType?: string | null): string[] {
   if (normalized.includes("RISET")) {
     return ["/ruang-riset", "/ruang-belajar"];
   }
-  if (normalized.includes("AUTO")) {
+  if (normalized.includes("AUTO") || normalized.includes("THREADS")) {
     return ["/ruang-automation", "/ruang-belajar"];
   }
   // Package purchases (PRO_BOOK, TOOLS, PLUS, PRO_SUBSCRIPTION) may unlock multiple rooms or bundled e-books

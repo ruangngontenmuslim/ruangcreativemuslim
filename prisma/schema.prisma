@@ -47,8 +47,10 @@ model User {
   hasProBook             Boolean            @default(false) @map("has_pro_book")
   proToolsExpiredAt      DateTime?          @map("pro_tools_expired_at")
   proAutomationExpiredAt DateTime?          @map("pro_automation_expired_at")
+  proThreadsExpiredAt    DateTime?          @map("pro_threads_expired_at")
   proRisetExpiredAt      DateTime?          @map("pro_riset_expired_at")
   automationAgentLimit   Int                @default(1) @map("automation_agent_limit")
+  threadsAgentLimit      Int                @default(1) @map("threads_agent_limit")
   image                  String?
   googleApiKey     String?           @map("google_api_key")
   groqApiKey       String?           @map("groq_api_key")
@@ -65,6 +67,7 @@ model User {
   orders           Order[]
   ownedProducts    UserOwnedProduct[]
   instagramAccounts InstagramAccount[]
+  threadsAccounts   ThreadsAccount[]
 
   @@map("users")
 }
@@ -459,5 +462,91 @@ model InstagramAiConversation {
   @@index([accountId, updatedAt])
   @@index([ruleId])
   @@map("instagram_ai_conversations")
+}
+
+model ThreadsAccount {
+  id                 String    @id @default(cuid())
+  userId             String    @map("user_id")
+  threadsUserId      String    @unique @map("threads_user_id")
+  boundThreadsUserId String?   @map("bound_threads_user_id")
+  boundUsername      String?   @map("bound_username")
+  username           String
+  name               String?
+  profilePicUrl      String?   @map("profile_pic_url")
+  biography          String?   @db.Text
+  accessToken        String    @db.Text @map("access_token")
+  tokenExpiresAt     DateTime? @map("token_expires_at")
+  isActive           Boolean   @default(true) @map("is_active")
+  expiredAt          DateTime? @map("expired_at")
+  isTrial            Boolean   @default(false) @map("is_trial")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rules ThreadsAutomationRule[]
+  logs  ThreadsAutomationLog[]
+
+  @@index([userId])
+  @@index([boundThreadsUserId])
+  @@map("threads_accounts")
+}
+
+model ThreadsAutomationRule {
+  id                String   @id @default(cuid())
+  accountId         String   @map("account_id")
+  name              String
+  triggerType       String   @default("ALL_POSTS") @map("trigger_type")
+  specificPostId    String?  @map("specific_post_id")
+  specificPostText  String?  @db.Text @map("specific_post_text")
+  mode              String   @default("HYBRID") // KEYWORD_ONLY | AI_ONLY | HYBRID
+  keywords          String[] @default([])
+  keywordMatchStyle String   @default("Contains") @map("keyword_match_style")
+  replyTemplates    String[] @default([]) @map("reply_templates")
+  replyCtaUrl       String?  @map("reply_cta_url")
+  aiEnabled         Boolean  @default(true) @map("ai_enabled")
+  aiPersona         String?  @db.Text @map("ai_persona")
+  aiProductContext  String?  @db.Text @map("ai_product_context")
+  aiCtaLink         String?  @map("ai_cta_link")
+  aiTone            String   @default("Ramah & Natural") @map("ai_tone")
+  aiModel           String   @default("openai/gpt-oss-120b") @map("ai_model")
+  replyToLevel      String   @default("TOP_LEVEL") @map("reply_to_level") // TOP_LEVEL | ALL_LEVELS
+  maxRepliesPerUser Int      @default(2) @map("max_replies_per_user")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  account ThreadsAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  logs    ThreadsAutomationLog[]
+
+  @@index([accountId, isActive])
+  @@map("threads_automation_rules")
+}
+
+model ThreadsAutomationLog {
+  id               String   @id @default(cuid())
+  accountId        String   @map("account_id")
+  ruleId           String?  @map("rule_id")
+  rootPostId       String?  @map("root_post_id")
+  incomingReplyId  String   @unique @map("incoming_reply_id")
+  repliedToId      String?  @map("replied_to_id")
+  fromUserId       String?  @map("from_user_id")
+  fromUsername     String   @map("from_username")
+  incomingText     String   @db.Text @map("incoming_text")
+  replyMode        String   @default("KEYWORD") @map("reply_mode") // KEYWORD | AI | SKIPPED
+  outgoingText     String?  @db.Text @map("outgoing_text")
+  containerId      String?  @map("container_id")
+  publishedReplyId String?  @map("published_reply_id")
+  status           String   @default("SENT") // SENT | FAILED | SKIPPED
+  isHidden         Boolean  @default(false) @map("is_hidden")
+  errorMessage     String?  @db.Text @map("error_message")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  account ThreadsAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rule    ThreadsAutomationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([accountId, fromUsername])
+  @@index([ruleId])
+  @@map("threads_automation_logs")
 }
 

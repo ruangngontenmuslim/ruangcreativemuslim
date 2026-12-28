@@ -92,6 +92,7 @@ export function resolvePackageMeta(
   let category: PricingCategoryKey = "tools";
   if (upper.includes("PLUS")) category = "plus";
   else if (upper.includes("RISET")) category = "riset";
+  else if (upper.includes("THREADS")) category = "threads";
   else if (upper.includes("AUTO")) category = "automation";
   else if (upper.includes("TOOLS")) category = "tools";
   else if (upper.includes("BOOK")) category = "ebook";
@@ -114,6 +115,9 @@ export function resolvePackageMeta(
     PRO_AUTOMATION: "Paket Auto 1 Bulan",
     PRO_AUTO_3M: "Paket Auto 3 Bulan",
     PRO_AUTO_1Y: "Paket Auto Tahunan",
+    PRO_THREADS: "Paket Threads 1 Bulan",
+    PRO_THREADS_3M: "Paket Threads 3 Bulan",
+    PRO_THREADS_1Y: "Paket Threads Tahunan",
     PRO_RISET_1M: "Paket Riset 1 Bulan",
     PRO_RISET_3M: "Paket Riset 3 Bulan",
     PRO_RISET_1Y: "Paket Riset Tahunan",
@@ -249,13 +253,16 @@ export function calculateSubscriptionFulfillment(params: {
     hasProBook?: boolean | null;
     proToolsExpiredAt?: Date | string | null;
     proAutomationExpiredAt?: Date | string | null;
+    proThreadsExpiredAt?: Date | string | null;
     proRisetExpiredAt?: Date | string | null;
     automationAgentLimit?: number | null;
+    threadsAgentLimit?: number | null;
   } | null;
   rawPricingConfig?: any;
   isAddingAgentSlot?: boolean;
+  isAddingThreadsSlot?: boolean;
 }) {
-  const { orderType, currentUser, rawPricingConfig, isAddingAgentSlot } = params;
+  const { orderType, currentUser, rawPricingConfig, isAddingAgentSlot, isAddingThreadsSlot } = params;
   const meta = resolvePackageMeta(orderType, rawPricingConfig);
   const now = new Date();
   const days = meta.durationDays > 0 ? meta.durationDays : 30;
@@ -281,6 +288,14 @@ export function calculateSubscriptionFulfillment(params: {
     // Tambah slot agen jika user membeli paket saat semua slot aktif sudah terisi penuh
     const currentLimit = Math.max(1, currentUser?.automationAgentLimit || 1);
     updateData.automationAgentLimit = isAddingAgentSlot ? currentLimit + 1 : currentLimit;
+  } else if (meta.category === "threads") {
+    updateData.proThreadsExpiredAt = addDurationToExpiry(
+      currentUser?.proThreadsExpiredAt,
+      days,
+      now
+    );
+    const currentThreadsLimit = Math.max(1, currentUser?.threadsAgentLimit || 1);
+    updateData.threadsAgentLimit = isAddingThreadsSlot ? currentThreadsLimit + 1 : currentThreadsLimit;
   } else if (meta.category === "riset") {
     updateData.proRisetExpiredAt = addDurationToExpiry(
       currentUser?.proRisetExpiredAt,
@@ -329,6 +344,13 @@ export function calculateSubscriptionFulfillment(params: {
         now
       );
     }
+    if (meta.bundledRooms.threadsDays && meta.bundledRooms.threadsDays > 0) {
+      updateData.proThreadsExpiredAt = addDurationToExpiry(
+        updateData.proThreadsExpiredAt || currentUser?.proThreadsExpiredAt,
+        meta.bundledRooms.threadsDays,
+        now
+      );
+    }
   }
 
   return {
@@ -343,6 +365,8 @@ export interface UserSubscriptionStatus {
   hasTools: boolean;
   hasAutomation: boolean;
   hasAutomationTrial?: boolean;
+  hasThreads: boolean;
+  hasThreadsTrial?: boolean;
   hasRiset: boolean;
   activePillarsCount: number;
   isPro: boolean;
@@ -351,12 +375,14 @@ export interface UserSubscriptionStatus {
     | "ADMIN"
     | "PRO PLUS"
     | "PRO AUTO"
+    | "PRO THREADS"
     | "PRO RISET"
     | "PRO TOOLS"
     | "PRO BOOK"
     | "FREE";
   proToolsExpiredAt: string | null;
   proAutomationExpiredAt: string | null;
+  proThreadsExpiredAt: string | null;
   proRisetExpiredAt: string | null;
 }
 
@@ -376,6 +402,8 @@ export function computeUserSubscriptionStatus(
       hasTools: false,
       hasAutomation: false,
       hasAutomationTrial: false,
+      hasThreads: false,
+      hasThreadsTrial: false,
       hasRiset: false,
       activePillarsCount: 0,
       isPro: false,
@@ -383,6 +411,7 @@ export function computeUserSubscriptionStatus(
       badgeName: "FREE",
       proToolsExpiredAt: null,
       proAutomationExpiredAt: null,
+      proThreadsExpiredAt: null,
       proRisetExpiredAt: null,
     };
   }
@@ -393,12 +422,16 @@ export function computeUserSubscriptionStatus(
   let effectiveAutoExpiry: Date | null = dbUser?.proAutomationExpiredAt
     ? new Date(dbUser.proAutomationExpiredAt)
     : null;
+  let effectiveThreadsExpiry: Date | null = dbUser?.proThreadsExpiredAt
+    ? new Date(dbUser.proThreadsExpiredAt)
+    : null;
   let effectiveRisetExpiry: Date | null = dbUser?.proRisetExpiredAt
     ? new Date(dbUser.proRisetExpiredAt)
     : null;
 
   let hasPaidToolsOrder = false;
   let hasPaidAutoOrder = false;
+  let hasPaidThreadsOrder = false;
   let hasPaidRisetOrder = false;
   let hasPaidBookOrder = false;
 
@@ -420,6 +453,7 @@ export function computeUserSubscriptionStatus(
 
       if (meta.category === "tools" || meta.category === "plus") hasPaidToolsOrder = true;
       if (meta.category === "automation" || meta.category === "plus") hasPaidAutoOrder = true;
+      if (meta.category === "threads") hasPaidThreadsOrder = true;
       if (meta.category === "riset" || meta.category === "plus") hasPaidRisetOrder = true;
       if (meta.category === "ebook" || isBookPackageOrder(o?.orderType, rawPricingConfig)) hasPaidBookOrder = true;
 
@@ -428,6 +462,7 @@ export function computeUserSubscriptionStatus(
         if (meta.bundledRooms.toolsDays && meta.bundledRooms.toolsDays > 0) hasPaidToolsOrder = true;
         if (meta.bundledRooms.risetDays && meta.bundledRooms.risetDays > 0) hasPaidRisetOrder = true;
         if (meta.bundledRooms.automationDays && meta.bundledRooms.automationDays > 0) hasPaidAutoOrder = true;
+        if (meta.bundledRooms.threadsDays && meta.bundledRooms.threadsDays > 0) hasPaidThreadsOrder = true;
       }
 
       // Backward-compatible fallback for Riset orders purchased before proRisetExpiredAt column existed
@@ -449,15 +484,18 @@ export function computeUserSubscriptionStatus(
     }
   }
 
-  // Hak akses Pro aktif yang sah (Automation strictly requires paid/grant order; trial does not grant Pro)
+  // Hak akses Pro aktif yang sah (Automation & Threads strictly require paid/grant order; trial does not grant Pro)
   const isEligibleTools = isAdmin || hasPaidToolsOrder || dbUser?.role === "PRO";
   const isEligibleAuto = isAdmin || hasPaidAutoOrder;
+  const isEligibleThreads = isAdmin || hasPaidThreadsOrder;
   const isEligibleRiset = isAdmin || hasPaidRisetOrder || dbUser?.role === "PRO";
   const isEligibleBook = isAdmin || hasPaidBookOrder || Boolean(dbUser?.hasProBook && (dbUser?.role === "PRO" || isAdmin));
 
   const hasTools = Boolean(isAdmin || (isEligibleTools && effectiveToolsExpiry && effectiveToolsExpiry > now));
   const hasAutomation = Boolean(isAdmin || (isEligibleAuto && effectiveAutoExpiry && effectiveAutoExpiry > now));
   const hasAutomationTrial = Boolean(!isAdmin && !hasAutomation && effectiveAutoExpiry && effectiveAutoExpiry > now);
+  const hasThreads = Boolean(isAdmin || (isEligibleThreads && effectiveThreadsExpiry && effectiveThreadsExpiry > now));
+  const hasThreadsTrial = Boolean(!isAdmin && !hasThreads && effectiveThreadsExpiry && effectiveThreadsExpiry > now);
   const hasRiset = Boolean(isAdmin || (isEligibleRiset && effectiveRisetExpiry && effectiveRisetExpiry > now));
   const hasBook = Boolean(isAdmin || isEligibleBook);
 
@@ -465,20 +503,25 @@ export function computeUserSubscriptionStatus(
     hasBook,
     hasTools,
     hasAutomation,
+    hasThreads,
     hasRiset,
   ].filter(Boolean).length;
 
   const isPro = isAdmin || activePillarsCount > 0;
   const isFullyPro =
-    isAdmin || (hasBook && hasTools && hasAutomation && hasRiset);
+    isAdmin || (hasBook && hasTools && hasAutomation && hasThreads && hasRiset);
 
   let badgeName: UserSubscriptionStatus["badgeName"] = "FREE";
   if (isAdmin) {
     badgeName = "ADMIN";
   } else if (activePillarsCount >= 2) {
     badgeName = "PRO PLUS";
+  } else if (hasAutomation && hasThreads) {
+    badgeName = "PRO PLUS";
   } else if (hasAutomation) {
     badgeName = "PRO AUTO";
+  } else if (hasThreads) {
+    badgeName = "PRO THREADS";
   } else if (hasRiset) {
     badgeName = "PRO RISET";
   } else if (hasTools) {
@@ -493,6 +536,8 @@ export function computeUserSubscriptionStatus(
     hasTools,
     hasAutomation,
     hasAutomationTrial,
+    hasThreads,
+    hasThreadsTrial,
     hasRiset,
     activePillarsCount,
     isPro,
@@ -503,6 +548,9 @@ export function computeUserSubscriptionStatus(
       : null,
     proAutomationExpiredAt: effectiveAutoExpiry
       ? effectiveAutoExpiry.toISOString()
+      : null,
+    proThreadsExpiredAt: effectiveThreadsExpiry
+      ? effectiveThreadsExpiry.toISOString()
       : null,
     proRisetExpiredAt: effectiveRisetExpiry
       ? effectiveRisetExpiry.toISOString()

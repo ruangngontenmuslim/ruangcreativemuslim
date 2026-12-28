@@ -8,7 +8,8 @@ import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { calculatePaymentFees, PAYMENT_METHODS, PaymentMethodKey, CorePaymentPayload } from "@/lib/payment-calc";
 import { mergePricingConfig } from "@/lib/pricing-packages";
-import { calculateSubscriptionFulfillment, isVoucherApplicable } from "@/lib/subscription-utils";
+import { isVoucherApplicable } from "@/lib/subscription-utils";
+import { fulfillOrderSubscriptionInTx } from "@/lib/server/fulfillOrderSubscription";
 import { isAdminEmail } from "@/lib/admin";
 
 async function generateQrDataUrl(qrString?: string | null): Promise<string | null> {
@@ -615,90 +616,18 @@ export async function verifyPayment(orderId: string) {
               hasProBook: true,
               proToolsExpiredAt: true,
               proAutomationExpiredAt: true,
+              proThreadsExpiredAt: true,
               proRisetExpiredAt: true,
               automationAgentLimit: true,
+              threadsAgentLimit: true,
             },
           });
 
-          // Cek agen automasi existing milik user
-          const existingAccounts = await tx.instagramAccount.findMany({
-            where: { userId: order.userId },
-            orderBy: { createdAt: "asc" },
-          });
-
-          const now = new Date();
-          const currentLimit = currentUser?.automationAgentLimit || 1;
-          const hasExpiredAgent = existingAccounts.some(
-            (acc: any) => !acc.expiredAt || new Date(acc.expiredAt) <= now
-          );
-          // Jika seluruh agen masih aktif dan jumlah agen sudah mencapai limit -> Pembelian ini menambah slot agen baru!
-          const isAddingAgentSlot = existingAccounts.length >= currentLimit && !hasExpiredAgent;
-
-          const { meta, updateData } = calculateSubscriptionFulfillment({
-            orderType: order.orderType,
+          await fulfillOrderSubscriptionInTx(tx, {
+            order,
             currentUser,
             rawPricingConfig: rawConfig,
-            isAddingAgentSlot,
           });
-
-          await tx.user.update({
-            where: { id: order.userId },
-            data: updateData,
-          });
-
-          // Update per-agent expiry jika paket adalah automation / plus ATAU memiliki bonus bundledRooms.automationDays
-          const autoDays =
-            meta.category === "automation" || meta.category === "plus"
-              ? meta.durationDays > 0
-                ? meta.durationDays
-                : 30
-              : meta.bundledRooms?.automationDays || 0;
-
-          if (autoDays > 0) {
-            if (hasExpiredAgent) {
-              // Perpanjang agen yang sedang expired
-              const expiredTarget = existingAccounts.find(
-                (acc: any) => !acc.expiredAt || new Date(acc.expiredAt) <= now
-              );
-              if (expiredTarget) {
-                const cur = expiredTarget.expiredAt && new Date(expiredTarget.expiredAt) > now
-                  ? new Date(expiredTarget.expiredAt)
-                  : now;
-                const newAgentExpiry = new Date(cur.getTime() + autoDays * 86400000);
-                await tx.instagramAccount.update({
-                  where: { id: expiredTarget.id },
-                  data: { expiredAt: newAgentExpiry, isActive: true },
-                });
-              }
-            } else if (!isAddingAgentSlot && existingAccounts.length > 0) {
-              // Perpanjang agen aktif pertama jika bukan penambahan slot
-              const target = existingAccounts[0];
-              const cur = target.expiredAt && new Date(target.expiredAt) > now ? new Date(target.expiredAt) : now;
-              const newAgentExpiry = new Date(cur.getTime() + autoDays * 86400000);
-              await tx.instagramAccount.update({
-                where: { id: target.id },
-                data: { expiredAt: newAgentExpiry, isActive: true },
-              });
-            }
-          }
-
-          // Unlock bundled E-books from PRICING_PACKAGES config + any add-on E-books purchased with the package
-          const allGrantIds = Array.from(
-            new Set([
-              ...(meta.bundledProductIds || []),
-              ...(order.addonIds && Array.isArray(order.addonIds) ? (order.addonIds as string[]) : []),
-            ])
-          ).filter(Boolean);
-
-          if (allGrantIds.length > 0) {
-            await tx.userOwnedProduct.createMany({
-              data: allGrantIds.map((pid) => ({
-                userId: order.userId,
-                digitalProductId: pid,
-              })),
-              skipDuplicates: true,
-            });
-          }
         }
       });
       invalidatePaymentCaches({

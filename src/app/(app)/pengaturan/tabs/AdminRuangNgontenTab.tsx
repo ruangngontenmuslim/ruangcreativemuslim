@@ -33,6 +33,7 @@ const NGONTEN_ORDER = [
 
 const AUTO_ORDER = [
   "Instagram Automation",
+  "Threads Automation",
   "TikTok Automation",
   "WhatsApp Automation",
 ];

@@ -24,6 +24,7 @@ const NGONTEN_ORDER = [
 
 const AUTO_ORDER = [
   "Instagram Automation",
+  "Threads Automation",
   "TikTok Automation",
   "WhatsApp Automation",
 ];
@@ -45,6 +46,8 @@ export function PlanUsageSection({ isPro, userData }: { isPro: boolean, userData
   const hasTools = Boolean(userData?.hasTools);
   const hasAutomation = Boolean(userData?.hasAutomation);
   const hasAutomationTrial = Boolean(userData?.hasAutomationTrial);
+  const hasThreads = Boolean(userData?.hasThreads);
+  const hasThreadsTrial = Boolean(userData?.hasThreadsTrial);
   const hasRiset = Boolean(userData?.hasRiset);
   const badgeName = userData?.badgeName || (isPro ? "PRO" : "FREE");
 
@@ -53,6 +56,9 @@ export function PlanUsageSection({ isPro, userData }: { isPro: boolean, userData
     : null;
   const proAutomationExpiredAt = userData?.proAutomationExpiredAt
     ? new Date(userData.proAutomationExpiredAt)
+    : null;
+  const proThreadsExpiredAt = userData?.proThreadsExpiredAt
+    ? new Date(userData.proThreadsExpiredAt)
     : null;
   const proRisetExpiredAt = userData?.proRisetExpiredAt
     ? new Date(userData.proRisetExpiredAt)
@@ -68,6 +74,7 @@ export function PlanUsageSection({ isPro, userData }: { isPro: boolean, userData
   const isNearlyExpired =
     (proToolsExpiredAt && proToolsExpiredAt.getTime() > now && proToolsExpiredAt.getTime() - now < sevenDaysMs) ||
     (proAutomationExpiredAt && proAutomationExpiredAt.getTime() > now && proAutomationExpiredAt.getTime() - now < sevenDaysMs) ||
+    (proThreadsExpiredAt && proThreadsExpiredAt.getTime() > now && proThreadsExpiredAt.getTime() - now < sevenDaysMs) ||
     (proRisetExpiredAt && proRisetExpiredAt.getTime() > now && proRisetExpiredAt.getTime() - now < sevenDaysMs);
 
   const quotaConfig = userData?.quotaConfig || {
@@ -181,14 +188,17 @@ export function PlanUsageSection({ isPro, userData }: { isPro: boolean, userData
           </h3>
           <div className="space-y-3">
             {autoFeatures.map((feature: any) => {
+              const isThreads = feature.name.toLowerCase().includes("threads");
+              const isAutoActive = isThreads ? Boolean(userData?.hasThreads) : hasAutomation;
+              const isAutoTrial = isThreads ? Boolean(userData?.hasThreadsTrial) : hasAutomationTrial;
               return (
                 <div key={feature.id} className="flex justify-between items-center text-sm border-b border-gray-100 dark:border-[#2C3246] pb-2 last:border-0 last:pb-0">
                   <span className="text-gray-700 dark:text-gray-300">{feature.name}</span>
-                  {hasAutomation ? (
+                  {isAutoActive ? (
                     <span className="text-emerald-500 font-medium">
                       Aktif (Unlimited)
                     </span>
-                  ) : hasAutomationTrial ? (
+                  ) : isAutoTrial ? (
                     <span className="text-blue-500 dark:text-blue-400 font-semibold">
                       Free Trial (Aktif)
                     </span>

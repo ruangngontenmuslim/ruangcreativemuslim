@@ -14,6 +14,7 @@ import {
   BookOpen,
   Wrench,
   Bot,
+  MessageSquareQuote,
   Search,
   Gem,
   Ticket,
@@ -220,6 +221,7 @@ export function PricingConfigSection({
     ebook: BookOpen,
     tools: Wrench,
     automation: Bot,
+    threads: MessageSquareQuote,
     riset: Search,
     plus: Gem,
   };
@@ -380,7 +382,7 @@ export function PricingConfigSection({
             Manajemen Pricing Paket
           </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Kelola kategori (E-Book, Tools, Automation, Riset, Paket Plus), atur durasi, harga diskon, dan urutan paket.
+            Kelola kategori (E-Book, Tools, Automation, Threads, Riset, Paket Plus), atur durasi, harga diskon, dan urutan paket.
           </p>
         </div>
 

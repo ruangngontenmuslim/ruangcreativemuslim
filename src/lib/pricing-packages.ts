@@ -1,4 +1,4 @@
-export type PricingCategoryKey = "ebook" | "tools" | "automation" | "riset" | "plus";
+export type PricingCategoryKey = "ebook" | "tools" | "automation" | "threads" | "riset" | "plus";
 
 export interface PricingCategoryMeta {
   id: PricingCategoryKey;
@@ -12,6 +12,7 @@ export interface BundledRoomsConfig {
   toolsDays?: number; // Hari tambahan akses Ruang Ngonten (AI Tools)
   risetDays?: number; // Hari tambahan akses Ruang Riset
   automationDays?: number; // Hari tambahan akses Ruang Automation
+  threadsDays?: number; // Hari tambahan akses Threads Automation
 }
 
 export interface PricingPackageItem {
@@ -63,6 +64,13 @@ export const PRICING_CATEGORIES: PricingCategoryMeta[] = [
     label: "Automation",
     iconName: "Bot",
     description: "Otomasi interaksi, auto DM & balas komentar Instagram 24/7.",
+  },
+  {
+    id: "threads",
+    label: "Threads",
+    iconName: "MessageSquareQuote",
+    badge: "AI Reply",
+    description: "Balas komentar utas Meta Threads otomatis berbasis Keyword & Groq AI 24/7.",
   },
   {
     id: "riset",
@@ -259,6 +267,70 @@ export const INITIAL_PACKAGES: Record<string, PricingPackageItem> = {
     isActive: true,
   },
 
+  // 3B. THREADS AUTOMATION
+  PRO_THREADS: {
+    id: "PRO_THREADS",
+    category: "threads",
+    name: "Paket Threads 1 Bulan",
+    desc: "Auto-reply komentar utas Meta Threads otomatis via Keyword & AI Smart Reply 24/7.",
+    price: 99000,
+    originalPrice: 299000,
+    discountLabel: "67% OFF",
+    highlightText: "",
+    periodLabel: "/bulan",
+    durationDays: 30,
+    features: [
+      "Auto-Reply Komentar Threads Otomatis 24/7",
+      "Mode Hybrid: Keyword Cepat & Groq AI Smart Reply",
+      "1 Slot Akun Threads Aktif + Moderasi Komentar",
+      "Masa Aktif 30 Hari",
+    ],
+    bundledProductIds: [],
+    isActive: true,
+  },
+  PRO_THREADS_3M: {
+    id: "PRO_THREADS_3M",
+    category: "threads",
+    name: "Paket Threads 3 Bulan",
+    desc: "Balas otomatis ratusan komentar utas Threads selama 3 bulan penuh.",
+    price: 249000,
+    originalPrice: 897000,
+    discountLabel: "72% OFF",
+    highlightText: "POPULER",
+    periodLabel: "/3 bulan",
+    subBillingText: "Hanya ~Rp 83k/bulan",
+    durationDays: 90,
+    features: [
+      "Semua Fitur Threads Automation 3 Bulan Penuh",
+      "Prioritas Groq AI Smart Reply Anti-Spam",
+      "Simulasi Live & Riwayat Log Real-time",
+      "Masa Aktif 90 Hari",
+    ],
+    bundledProductIds: [],
+    isActive: true,
+  },
+  PRO_THREADS_1Y: {
+    id: "PRO_THREADS_1Y",
+    category: "threads",
+    name: "Paket Threads Tahunan",
+    desc: "Otomatisasi interaksi komentar Meta Threads tanpa jeda selama 1 tahun.",
+    price: 699000,
+    originalPrice: 1999000,
+    discountLabel: "65% OFF",
+    highlightText: "PALING HEMAT",
+    periodLabel: "/tahun",
+    subBillingText: "Hanya ~Rp 58k/bulan",
+    durationDays: 365,
+    features: [
+      "Semua Fitur Threads Automation 1 Tahun Penuh",
+      "Prioritas Webhook & Groq AI Smart Reply Instan",
+      "Unlimited Aturan Utas (All Posts & Specific Post)",
+      "Masa Aktif 365 Hari (1 Tahun)",
+    ],
+    bundledProductIds: [],
+    isActive: true,
+  },
+
   // 4. RISET
   PRO_RISET_1M: {
     id: "PRO_RISET_1M",
@@ -374,6 +446,7 @@ export const DEFAULT_CATEGORY_ORDER: Record<PricingCategoryKey, string[]> = {
   ebook: ["PRO_BOOK", "PRO_BOOK_PRO"],
   tools: ["PRO_TOOLS", "PRO_TOOLS_3M", "PRO_TOOLS_1Y"],
   automation: ["PRO_AUTOMATION", "PRO_AUTO_3M", "PRO_AUTO_1Y"],
+  threads: ["PRO_THREADS", "PRO_THREADS_3M", "PRO_THREADS_1Y"],
   riset: ["PRO_RISET_1M", "PRO_RISET_3M", "PRO_RISET_1Y"],
   plus: ["PRO_PLUS", "PRO_PLUS_1Y"],
 };
@@ -416,6 +489,7 @@ export function mergePricingConfig(rawConfig: any): PricingPackagesConfig {
         else if (key.includes("TOOLS")) category = "tools";
         else if (key.includes("AUTO")) category = "automation";
         else if (key.includes("RISET")) category = "riset";
+        else if (key.includes("THREADS")) category = "threads";
         else if (key.includes("PLUS")) category = "plus";
         else category = defaultItem?.category || "ebook";
       }
@@ -440,6 +514,7 @@ export function mergePricingConfig(rawConfig: any): PricingPackagesConfig {
               toolsDays: Number(rawItem.bundledRooms.toolsDays) || 0,
               risetDays: Number(rawItem.bundledRooms.risetDays) || 0,
               automationDays: Number(rawItem.bundledRooms.automationDays) || 0,
+              threadsDays: Number(rawItem.bundledRooms.threadsDays) || 0,
             }
           : defaultItem?.bundledRooms,
         isActive: rawItem.isActive !== false,
@@ -452,6 +527,7 @@ export function mergePricingConfig(rawConfig: any): PricingPackagesConfig {
     ebook: [],
     tools: [],
     automation: [],
+    threads: [],
     riset: [],
     plus: [],
   };
@@ -510,6 +586,8 @@ export function generatePackageId(category: PricingCategoryKey): string {
       ? "PKG_TOOLS"
       : category === "automation"
       ? "PKG_AUTO"
+      : category === "threads"
+      ? "PKG_THREADS"
       : category === "riset"
       ? "PKG_RISET"
       : "PKG_PLUS";

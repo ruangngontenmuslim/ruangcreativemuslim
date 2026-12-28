@@ -208,6 +208,17 @@ export async function getCheckoutDetailsAction(type: string, productId?: string)
         days: Number(targetPkgBundledRooms.automationDays),
       });
     }
+    if (targetPkgBundledRooms.threadsDays && Number(targetPkgBundledRooms.threadsDays) > 0) {
+      roomAddons.push({
+        id: "ROOM_THREADS",
+        title: `Akses Threads Automation (${targetPkgBundledRooms.threadsDays} Hari)`,
+        coverUrl: "/img_paket/paket_tools.png",
+        price: 0,
+        itemType: "room",
+        roomKey: "threads",
+        days: Number(targetPkgBundledRooms.threadsDays),
+      });
+    }
   }
 
   // Daftar produk yang termasuk paket gratis (Included E-Book)

@@ -41,6 +41,7 @@ import {
 } from "./utils/automationHelpers";
 import { PlatformHubSection } from "./components/PlatformHubSection";
 import { InstagramAgentListSection } from "./instagram/InstagramAgentListSection";
+import { ThreadsWorkspace } from "./threads/ThreadsWorkspace";
 import { InstagramConnectionTab } from "./instagram/InstagramConnectionTab";
 import { InstagramDashboardTab } from "./instagram/InstagramDashboardTab";
 import { PostAutomationSection } from "./instagram/sections/PostAutomationSection";
@@ -97,23 +98,29 @@ const FLOW_BUILDER_ENABLED = false;
 
 export default function RuangAutomationClient({
   initialData,
+  initialThreadsData,
   isLoggedIn = true,
   isPro,
+  isProThreads = false,
   isAdmin,
   isProOnly = true,
+  isThreadsProOnly = true,
   initialAgentId = null,
   initialPlatform = null,
 }: {
   initialData: any;
+  initialThreadsData?: any;
   isLoggedIn?: boolean;
   isPro: boolean;
+  isProThreads?: boolean;
   isAdmin: boolean;
   isProOnly?: boolean;
+  isThreadsProOnly?: boolean;
   initialAgentId?: string | null;
-  initialPlatform?: "instagram" | null;
+  initialPlatform?: "instagram" | "threads" | null;
 }) {
   const router = useRouter();
-  const [selectedPlatform, setSelectedPlatform] = useState<"instagram" | null>(initialPlatform);
+  const [selectedPlatform, setSelectedPlatform] = useState<"instagram" | "threads" | null>(initialPlatform);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(initialAgentId);
   const [activeIgTab, setActiveIgTab] = useState<"koneksi" | "komentar" | "dashboard">("koneksi");
   const [activeStudioMode, setActiveStudioMode] = useState<"LIST" | "FLOW">("LIST");
@@ -213,13 +220,13 @@ export default function RuangAutomationClient({
   // Synchronize selectedPlatform with URL and dispatch automation-platform-change for ClientLayout
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (selectedPlatform === "instagram") {
+    if (selectedPlatform === "instagram" || selectedPlatform === "threads") {
       const currentUrl = new URL(window.location.href);
-      if (currentUrl.searchParams.get("platform") !== "instagram") {
-        currentUrl.searchParams.set("platform", "instagram");
+      if (currentUrl.searchParams.get("platform") !== selectedPlatform) {
+        currentUrl.searchParams.set("platform", selectedPlatform);
         window.history.replaceState({}, "", currentUrl.toString());
       }
-      window.dispatchEvent(new CustomEvent("automation-platform-change", { detail: "instagram" }));
+      window.dispatchEvent(new CustomEvent("automation-platform-change", { detail: selectedPlatform }));
     } else if (selectedPlatform === null) {
       const currentUrl = new URL(window.location.href);
       if (currentUrl.searchParams.has("platform") || currentUrl.searchParams.has("agentId")) {
@@ -239,9 +246,9 @@ export default function RuangAutomationClient({
         setUserHasExitedToHub(true);
         setSelectedPlatform((prev) => (prev !== null ? null : prev));
         setSelectedAgentId((prev) => (prev !== null ? null : prev));
-      } else if (plat === "instagram") {
+      } else if (plat === "instagram" || plat === "threads") {
         setUserHasExitedToHub(false);
-        setSelectedPlatform((prev) => (prev !== "instagram" ? "instagram" : prev));
+        setSelectedPlatform((prev) => (prev !== plat ? plat : prev));
       }
     };
 
@@ -249,9 +256,9 @@ export default function RuangAutomationClient({
       if (typeof window === "undefined") return;
       const params = new URLSearchParams(window.location.search);
       const plat = params.get("platform");
-      if (plat === "instagram") {
+      if (plat === "instagram" || plat === "threads") {
         setUserHasExitedToHub(false);
-        setSelectedPlatform((prev) => (prev !== "instagram" ? "instagram" : prev));
+        setSelectedPlatform((prev) => (prev !== plat ? plat : prev));
         setSelectedAgentId((prev) => (prev !== (params.get("agentId") || null) ? (params.get("agentId") || null) : prev));
       } else {
         setUserHasExitedToHub(true);
@@ -289,6 +296,12 @@ export default function RuangAutomationClient({
     const username = params.get("username");
     const errorParam = params.get("error");
     const platformParam = params.get("platform");
+
+    if (platformParam === "threads") {
+      setUserHasExitedToHub(false);
+      setSelectedPlatform("threads");
+      return;
+    }
 
     // Auto-open Instagram if coming back from login, direct link, or OAuth connect
     if (platformParam === "instagram" || connected === "true" || errorParam) {
@@ -1972,6 +1985,68 @@ export default function RuangAutomationClient({
           isAdmin={isAdmin}
           isProOnly={isProOnly}
           onSelectInstagram={handleSelectInstagram}
+          isProThreads={isProThreads}
+          isThreadsProOnly={isThreadsProOnly}
+          onSelectThreads={() => {
+            if (!isLoggedIn) {
+              window.dispatchEvent(new Event("app-loading-start"));
+              if (isThreadsProOnly) {
+                router.push("/?pricing=true&cat=threads");
+              } else {
+                router.push(
+                  `/login?redirect=${encodeURIComponent("/ruang-automation?platform=threads")}`
+                );
+              }
+              return;
+            }
+            if (!isProThreads && !isAdmin) {
+              window.dispatchEvent(new Event("app-loading-start"));
+              router.push("/?pricing=true&cat=threads");
+              return;
+            }
+            setUserHasExitedToHub(false);
+            setSelectedPlatform("threads");
+            if (typeof window !== "undefined") {
+              window.history.pushState(null, "", "/ruang-automation?platform=threads");
+              window.dispatchEvent(
+                new CustomEvent("automation-platform-change", { detail: "threads" })
+              );
+              window.dispatchEvent(new Event("app-shallow-navigate"));
+            }
+          }}
+        />
+      ) : selectedPlatform === "threads" ? (
+        <ThreadsWorkspace
+          initialData={initialThreadsData}
+          isLoggedIn={isLoggedIn}
+          isAdmin={isAdmin}
+          isProThreads={Boolean(isProThreads)}
+          isThreadsProOnly={Boolean(isThreadsProOnly)}
+          onBackToPlatformHub={() => {
+            setUserHasExitedToHub(true);
+            setSelectedPlatform(null);
+            setSelectedAgentId(null);
+            if (typeof window !== "undefined") {
+              window.history.pushState(null, "", "/ruang-automation");
+              window.dispatchEvent(
+                new CustomEvent("automation-platform-change", { detail: null })
+              );
+              window.dispatchEvent(new Event("app-shallow-navigate"));
+            }
+          }}
+          showToast={showToast}
+          onRequestConfirm={(opts) =>
+            setConfirmModal({
+              isOpen: true,
+              title: opts.title,
+              description: opts.description,
+              confirmText: opts.confirmText || "Ya, Lanjutkan",
+              onConfirm: async () => {
+                setConfirmModal(null);
+                await opts.onConfirm();
+              },
+            })
+          }
         />
       ) : selectedAgentId === null ? (
         /* ========================================================================= */

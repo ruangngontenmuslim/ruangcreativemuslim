@@ -8,6 +8,7 @@ import {
   BookOpen,
   Wrench,
   Bot,
+  MessageSquareQuote,
   Search,
   Gem,
   Plus,
@@ -315,6 +316,7 @@ export function PricingEditModal({
     ebook: BookOpen,
     tools: Wrench,
     automation: Bot,
+    threads: MessageSquareQuote,
     riset: Search,
     plus: Gem,
   };
@@ -330,7 +332,7 @@ export function PricingEditModal({
               <span>Edit Paket Pricing &amp; Promo</span>
             </h2>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              Kelola kategori (E-Book, Tools, Automation, Riset, Paket Plus), tambah paket baru, dan atur banner promo.
+              Kelola kategori (E-Book, Tools, Automation, Threads, Riset, Paket Plus), tambah paket baru, dan atur banner promo.
             </p>
           </div>
           <button
@@ -927,6 +929,12 @@ export function PricingEditModal({
                         icon: Bot,
                         key: "automationDays" as const,
                       },
+                      {
+                        id: "threads",
+                        name: "Threads Automation",
+                        icon: MessageSquareQuote,
+                        key: "threadsDays" as const,
+                      },
                     ].filter((room) => room.id !== activeTab);
 
                     if (availableBonusRooms.length === 0) return null;
@@ -942,7 +950,7 @@ export function PricingEditModal({
                           Aktifkan akses ke ruang lain sebagai bonus paket ini (misal berbonus 30 hari akses ke ruang lain).
                         </p>
 
-                        <div className={`grid grid-cols-1 ${availableBonusRooms.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"} gap-3`}>
+                        <div className={`grid grid-cols-1 ${availableBonusRooms.length === 2 ? "sm:grid-cols-2" : availableBonusRooms.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"} gap-3`}>
                           {availableBonusRooms.map((room) => {
                             const IconComponent = room.icon;
                             const isChecked = Boolean(

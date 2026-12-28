@@ -9,6 +9,7 @@ import {
   BookOpen,
   Wrench,
   Bot,
+  MessageSquareQuote,
   Compass,
   Plus,
   Trash2,
@@ -67,7 +68,7 @@ export function UserAccessManager({
   };
 
   const handleUpdateAccess = async (params: {
-    target: "book" | "tools" | "automation" | "riset" | "plus" | "revoke_all";
+    target: "book" | "tools" | "automation" | "threads" | "riset" | "plus" | "revoke_all";
     mode: "grant" | "revoke";
     days?: number;
   }) => {
@@ -371,6 +372,55 @@ export function UserAccessManager({
                   onClick={() =>
                     handleUpdateAccess({
                       target: "automation",
+                      mode: "revoke",
+                    })
+                  }
+                  disabled={processingKey !== null}
+                  className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500/20 cursor-pointer"
+                >
+                  Cabut
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Pillar 3B: Threads Automation */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50/70 dark:bg-[#0A1128] border border-gray-200/80 dark:border-[#2C3246]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
+                <MessageSquareQuote size={14} className="text-gray-900 dark:text-white shrink-0" />
+                <span>Threads Automation</span>
+              </div>
+              <div
+                className={`text-[11px] mt-0.5 font-medium ${
+                  sub.hasThreads
+                    ? "text-emerald-500"
+                    : "text-gray-400 dark:text-gray-500"
+                }`}
+              >
+                {formatExpiry(sub.proThreadsExpiredAt)}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() =>
+                  handleUpdateAccess({
+                    target: "threads",
+                    mode: "grant",
+                    days: selectedDays,
+                  })
+                }
+                disabled={processingKey !== null}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/20 cursor-pointer flex items-center gap-0.5"
+              >
+                <Plus size={11} />
+                {selectedDays}h
+              </button>
+              {sub.hasThreads && !sub.isAdmin && (
+                <button
+                  onClick={() =>
+                    handleUpdateAccess({
+                      target: "threads",
                       mode: "revoke",
                     })
                   }

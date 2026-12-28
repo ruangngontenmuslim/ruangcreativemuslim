@@ -15,7 +15,7 @@ export interface CheckoutAddonItem {
   coverUrl: string | null;
   price: number;
   itemType?: "room" | "ebook";
-  roomKey?: "tools" | "riset" | "automation";
+  roomKey?: "tools" | "riset" | "automation" | "threads";
   days?: number;
 }
 
@@ -340,6 +340,10 @@ export default function CheckoutModals({
                 targetUrl = "/ruang-riset";
                 targetName = "Ruang Riset";
                 loadingMessage = "Menyiapkan Akses Ruang Riset...";
+              } else if (upperType.includes("THREADS")) {
+                targetUrl = "/ruang-automation?platform=threads";
+                targetName = "Threads Automation";
+                loadingMessage = "Menyiapkan Akses Threads Automation...";
               } else if (upperType.includes("AUTO")) {
                 targetUrl = "/ruang-automation";
                 targetName = "Ruang Automation";
@@ -487,6 +491,7 @@ export default function CheckoutModals({
                 const isTools = addon.id === "ROOM_TOOLS" || addon.roomKey === "tools";
                 const isRiset = addon.id === "ROOM_RISET" || addon.roomKey === "riset";
                 const isAuto = addon.id === "ROOM_AUTOMATION" || addon.roomKey === "automation";
+                const isThreads = addon.id === "ROOM_THREADS" || addon.roomKey === "threads";
 
                 return (
                   <div key={addon.id} className="flex items-center justify-between p-3 rounded-xl border border-gray-100 dark:border-[#2C3246] bg-gray-50/50 dark:bg-black/10">
@@ -503,6 +508,10 @@ export default function CheckoutModals({
                         ) : isAuto ? (
                           <div className="w-full h-full bg-pink-50 dark:bg-pink-950/40 rounded flex items-center justify-center">
                             <Bot className="w-6 h-6 text-pink-500" />
+                          </div>
+                        ) : isThreads ? (
+                          <div className="w-full h-full bg-gray-100 dark:bg-white/10 rounded flex items-center justify-center">
+                            <Bot className="w-6 h-6 text-gray-900 dark:text-white" />
                           </div>
                         ) : addon.coverUrl ? (
                           <img src={addon.coverUrl} className="w-full h-full object-contain" alt="" />

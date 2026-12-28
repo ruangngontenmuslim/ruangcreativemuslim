@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -109,9 +108,7 @@ export function GuestSocialFooterContent({
 }
 
 export function Footer({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
-  const { theme } = useTheme();
   const { data: session, status } = useSession();
-  const [mounted, setMounted] = useState(false);
   const [isHomePricing, setIsHomePricing] = useState(false);
   const [isHomeModeGuest, setIsHomeModeGuest] = useState(false);
   const pathname = usePathname();
@@ -121,13 +118,8 @@ export function Footer({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
     setIsHomeModeGuest(guest);
   }, []);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const isHomeRoute = pathname === "/" || pathname === "";
   const isAuthenticated = status === "loading" ? isLoggedIn : !!session?.user;
-  const isDark = mounted ? theme === "dark" : true;
 
   useEffect(() => {
     if (!isHomeRoute || typeof window === "undefined") {
@@ -183,7 +175,7 @@ export function Footer({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
           href="https://www.instagram.com/ruangcreativemuslim/"
           target="_blank"
           rel="noopener noreferrer"
-          className={`font-bold flex items-center gap-1.5 hover:text-rn-accent transition-colors ml-1 ${isDark ? "text-white" : "text-gray-900"}`}
+          className="font-bold flex items-center gap-1.5 hover:text-rn-accent transition-colors ml-1 text-gray-900 dark:text-white"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

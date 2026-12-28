@@ -138,6 +138,7 @@ export const getCachedAppUser = unstable_cache(
           hasProBook: true,
           proToolsExpiredAt: true,
           proAutomationExpiredAt: true,
+          proThreadsExpiredAt: true,
           proRisetExpiredAt: true,
           onboardingCompleted: true,
           email: true,

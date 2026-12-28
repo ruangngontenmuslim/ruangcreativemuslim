@@ -38,6 +38,7 @@ export async function verifyFeatureAccess(
         role: true,
         proToolsExpiredAt: true,
         proAutomationExpiredAt: true,
+        proThreadsExpiredAt: true,
         proRisetExpiredAt: true,
       },
     }),
@@ -95,7 +96,12 @@ export async function verifyFeatureAccess(
   if (category === "riset") {
     isPro = !!(user.proRisetExpiredAt && new Date(user.proRisetExpiredAt) > now);
   } else if (category === "automation") {
-    isPro = !!(user.proAutomationExpiredAt && new Date(user.proAutomationExpiredAt) > now);
+    const isThreadsFeature =
+      featureName.toLowerCase().includes("threads") ||
+      regDef?.id === "threads-automation";
+    isPro = isThreadsFeature
+      ? !!((user as any).proThreadsExpiredAt && new Date((user as any).proThreadsExpiredAt) > now)
+      : !!(user.proAutomationExpiredAt && new Date(user.proAutomationExpiredAt) > now);
   } else {
     // ngonten / tools
     isPro = !!(user.proToolsExpiredAt && new Date(user.proToolsExpiredAt) > now);
@@ -108,11 +114,16 @@ export async function verifyFeatureAccess(
   // User is Free
 
   if (feature?.isProOnly) {
+    const isThreadsFeature =
+      featureName.toLowerCase().includes("threads") ||
+      regDef?.id === "threads-automation";
     const pkgName =
       category === "riset"
         ? "Paket PRO Riset"
         : category === "automation"
-        ? "Paket PRO Auto"
+        ? isThreadsFeature
+          ? "Paket PRO Threads"
+          : "Paket PRO Auto"
         : "Paket PRO Tools";
 
     return {

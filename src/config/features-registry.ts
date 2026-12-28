@@ -103,6 +103,15 @@ export const PLATFORM_FEATURES: Record<string, PlatformFeatureDef> = {
     description: "Balas komentar dan kirim DM otomatis berbasis kata kunci dengan integrasi resmi Meta API.",
     isProOnlyDefault: true,
   },
+  THREADS_AUTOMATION: {
+    id: "threads-automation",
+    name: "Threads Automation",
+    slug: "threads-automation",
+    href: "/ruang-automation?platform=threads",
+    category: "automation",
+    description: "Balas komentar utas Meta Threads otomatis berbasis kata kunci & AI Smart Reply 24/7.",
+    isProOnlyDefault: true,
+  },
 
   // 3. Ruang Riset
   RISET_INSTAGRAM: {

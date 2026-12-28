@@ -53,6 +53,7 @@ const VALID_PRICING_CATEGORIES: PricingCategoryKey[] = [
   "ebook",
   "tools",
   "automation",
+  "threads",
   "riset",
   "plus",
 ];
