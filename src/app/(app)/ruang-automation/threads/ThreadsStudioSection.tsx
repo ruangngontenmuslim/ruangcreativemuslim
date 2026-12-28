@@ -14,7 +14,6 @@ import {
   EyeOff,
   Filter,
   KeyRound,
-  Loader2,
   MessageSquare,
   MoreVertical,
   Pause,
@@ -26,16 +25,18 @@ import {
   TrendingUp,
   Trash2,
   XCircle,
-  Zap,
 } from "lucide-react";
 import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Modal } from "@/components/ui/Modal";
-import { Switch } from "@/components/ui/Switch";
 import { ThreadsIcon } from "../components/AutomationIcons";
-import { SpintaxAntiSpamTips } from "../components/SpintaxAntiSpamTips";
 import { formatDateTimeId } from "../utils/automationHelpers";
+import { ThreadsRuleStudioModal } from "./ThreadsRuleStudioModal";
+import type {
+  ThreadsPostItem,
+  ThreadsRuleFormState,
+  ThreadsSimResult,
+} from "./ThreadsPhonePreview";
 import {
   connectThreadsAccountAction,
   deleteThreadsRuleAction,
@@ -80,7 +81,7 @@ interface ThreadsStudioSectionProps {
   }) => void;
 }
 
-const DEFAULT_RULE_FORM = {
+const DEFAULT_RULE_FORM: ThreadsRuleFormState = {
   id: "",
   name: "Auto Reply Komentar Threads",
   triggerType: "ALL_POSTS",
@@ -135,19 +136,15 @@ export function ThreadsStudioSection({
 
   // Rule Studio Modal
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
-  const [ruleForm, setRuleForm] = useState({ ...DEFAULT_RULE_FORM });
-  const [threadsPosts, setThreadsPosts] = useState<any[]>([]);
+  const [ruleForm, setRuleForm] = useState<ThreadsRuleFormState>({ ...DEFAULT_RULE_FORM });
+  const [threadsPosts, setThreadsPosts] = useState<ThreadsPostItem[]>([]);
+  const [isFeedLive, setIsFeedLive] = useState(false);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
 
   // Simulator inside Rule Studio Modal
   const [simInput, setSimInput] = useState("Kak, cara dapetin materinya gimana ya?");
   const [simLoading, setSimLoading] = useState(false);
-  const [simResult, setSimResult] = useState<{
-    replyMode: string;
-    replyText: string;
-    reason: string;
-    modelUsed?: string;
-  } | null>(null);
+  const [simResult, setSimResult] = useState<ThreadsSimResult | null>(null);
 
   // Dashboard 14d logs & pagination (1:1 InstagramDashboardTab)
   const [currentPage, setCurrentPage] = useState(1);
@@ -187,24 +184,20 @@ export function ThreadsStudioSection({
     [detailRuleId, rules]
   );
 
-  const fourteenDaysAgoMs = useMemo(() => Date.now() - 14 * 24 * 60 * 60 * 1000, []);
+  const [mountNowMs] = useState(() => Date.now());
+  const fourteenDaysAgoMs = mountNowMs - 14 * 24 * 60 * 60 * 1000;
   const recent14dLogs = useMemo(() => {
     return (logs || []).filter((l: any) => {
-      const ts = l.createdAt ? new Date(l.createdAt).getTime() : Date.now();
+      const ts = l.createdAt ? new Date(l.createdAt).getTime() : mountNowMs;
       return ts >= fourteenDaysAgoMs;
     });
-  }, [logs, fourteenDaysAgoMs]);
+  }, [logs, fourteenDaysAgoMs, mountNowMs]);
 
   const totalPages = Math.ceil(recent14dLogs.length / ITEMS_PER_PAGE) || 1;
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const activePage = Math.min(currentPage, totalPages);
+  const startIndex = (activePage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const paginatedLogs = recent14dLogs.slice(startIndex, endIndex);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(1);
-    }
-  }, [totalPages, currentPage]);
 
   const handleLoadPosts = async () => {
     if (!activeAgent?.id || !isLinked) return;
@@ -213,10 +206,12 @@ export function ThreadsStudioSection({
       const res = await getThreadsPostsAction(15, activeAgent.id);
       if (res.success) {
         setThreadsPosts(res.posts || []);
+        setIsFeedLive(true);
         if ((res.posts || []).length === 0) {
           showToast("info", "Belum ada postingan utama Threads ditemukan.");
         }
       } else {
+        setIsFeedLive(false);
         showToast("error", res.error || "Gagal memuat postingan Threads.");
       }
     } finally {
@@ -411,15 +406,16 @@ export function ThreadsStudioSection({
     });
   };
 
-  const handleRunSimulation = async () => {
-    if (!simInput.trim()) {
+  const handleRunSimulation = async (overrideText?: string) => {
+    const queryText = (overrideText ?? simInput).trim();
+    if (!queryText) {
       showToast("error", "Masukkan contoh komentar terlebih dahulu.");
       return;
     }
     setSimLoading(true);
     try {
       const res = await simulateThreadsReplyAction({
-        incomingText: simInput.trim(),
+        incomingText: queryText,
         fromUsername: "budi_threads",
         rootPostText: ruleForm.specificPostText || undefined,
         mode: ruleForm.mode,
@@ -519,7 +515,18 @@ export function ThreadsStudioSection({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (
+                  tab.id === "komentar" &&
+                  isLinked &&
+                  !isFeedLive &&
+                  threadsPosts.length === 0 &&
+                  !isLoadingPosts
+                ) {
+                  void handleLoadPosts();
+                }
+              }}
               className={`px-4 py-2 text-xs md:text-sm font-bold whitespace-nowrap transition-colors rounded-xl border cursor-pointer ${
                 activeTab === tab.id
                   ? "border-orange-500/50 bg-orange-500/10 text-orange-600 dark:text-orange-400"
@@ -786,6 +793,12 @@ export function ThreadsStudioSection({
                   ).length;
                   const failedCount = ruleLogs.filter((l: any) => l.status === "FAILED").length;
                   const isDropdownOpen = activeDropdownRuleId === rule.id;
+                  const matchedPost =
+                    rule.triggerType === "SPECIFIC_POST" && rule.specificPostId
+                      ? threadsPosts.find((p) => p.id === rule.specificPostId) || null
+                      : null;
+                  const matchedCoverImg =
+                    matchedPost?.thumbnailUrl || matchedPost?.mediaUrl || null;
 
                   return (
                     <div
@@ -794,27 +807,38 @@ export function ThreadsStudioSection({
                     >
                       {/* Sisi Kiri: Cover 4:5 Ramping (1:1 PostRuleCard) */}
                       <div className="w-[105px] sm:w-[125px] aspect-[4/5] shrink-0 relative overflow-hidden bg-gray-200/80 dark:bg-white/10 rounded-xl sm:rounded-2xl shadow-2xs self-start">
-                        <div className="w-full h-full relative flex flex-col items-center justify-center p-2.5 text-center overflow-hidden">
-                          {!isLinked ? (
-                            <div className="text-gray-500 dark:text-gray-400 font-semibold text-xs sm:text-sm">
-                              Terputus
-                            </div>
-                          ) : rule.triggerType === "SPECIFIC_POST" ? (
-                            <div className="space-y-1.5">
-                              <ThreadsIcon className="w-5 h-5 mx-auto text-gray-500 dark:text-gray-400" />
-                              <div className="text-gray-600 dark:text-gray-300 font-semibold text-[11px] sm:text-xs leading-snug line-clamp-4">
-                                {rule.specificPostText || "Postingan Tertentu"}
+                        {isLinked && rule.triggerType === "SPECIFIC_POST" && matchedCoverImg ? (
+                          <img
+                            src={matchedCoverImg}
+                            alt={rule.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full relative flex flex-col items-center justify-center p-2.5 text-center overflow-hidden">
+                            {!isLinked ? (
+                              <div className="text-gray-500 dark:text-gray-400 font-semibold text-xs sm:text-sm">
+                                Terputus
                               </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-1.5">
-                              <ThreadsIcon className="w-6 h-6 mx-auto text-gray-500 dark:text-gray-400" />
-                              <div className="text-gray-500 dark:text-gray-400 font-semibold text-xs sm:text-sm leading-tight">
-                                Semua Utas
+                            ) : rule.triggerType === "SPECIFIC_POST" ? (
+                              <div className="space-y-1.5">
+                                <ThreadsIcon className="w-5 h-5 mx-auto text-gray-500 dark:text-gray-400" />
+                                <div className="text-gray-600 dark:text-gray-300 font-semibold text-[11px] sm:text-xs leading-snug line-clamp-4">
+                                  {matchedPost?.text ||
+                                    rule.specificPostText ||
+                                    "Postingan Tertentu"}
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <ThreadsIcon className="w-6 h-6 mx-auto text-gray-500 dark:text-gray-400" />
+                                <div className="text-gray-500 dark:text-gray-400 font-semibold text-xs sm:text-sm leading-tight">
+                                  Semua Utas
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Sisi Kanan: Konten Informasi */}
@@ -1339,8 +1363,8 @@ export function ThreadsStudioSection({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={currentPage === 1}
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          disabled={activePage === 1}
+                          onClick={() => setCurrentPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
                           className="h-8 px-2.5 sm:px-3 rounded-lg border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:bg-gray-50 dark:hover:bg-[#1f2947] text-gray-700 dark:text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
@@ -1353,7 +1377,7 @@ export function ThreadsStudioSection({
                               (page) =>
                                 page === 1 ||
                                 page === totalPages ||
-                                Math.abs(page - currentPage) <= 1
+                                Math.abs(page - activePage) <= 1
                             )
                             .map((page, idx, arr) => {
                               const prevPage = arr[idx - 1];
@@ -1369,7 +1393,7 @@ export function ThreadsStudioSection({
                                     type="button"
                                     onClick={() => setCurrentPage(page)}
                                     className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                      currentPage === page
+                                      activePage === page
                                         ? "bg-orange-500 text-white border border-orange-500 shadow-sm"
                                         : "border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:bg-gray-50 dark:hover:bg-[#1f2947] text-gray-700 dark:text-gray-300 font-bold"
                                     }`}
@@ -1383,7 +1407,7 @@ export function ThreadsStudioSection({
 
                         <button
                           type="button"
-                          disabled={currentPage === totalPages}
+                          disabled={activePage === totalPages}
                           onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                           className="h-8 px-2.5 sm:px-3 rounded-lg border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:bg-gray-50 dark:hover:bg-[#1f2947] text-gray-700 dark:text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                         >
@@ -1586,357 +1610,26 @@ export function ThreadsStudioSection({
         })()}
       </Modal>
 
-      {/* RULE STUDIO & LIVE SIMULATOR MODAL */}
-      <Modal
+      {/* 2-COLUMN RULE STUDIO & IPHONE SIMULATOR MODAL */}
+      <ThreadsRuleStudioModal
         isOpen={isRuleModalOpen}
         onClose={() => setIsRuleModalOpen(false)}
-        maxWidth="3xl"
-        title={ruleForm.id ? "Edit Aturan Threads" : "Buat Automation Threads"}
-        description="Gabungkan kata kunci instan dengan AI Smart Reply Groq (maks 500 karakter)."
-        icon={
-          <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center">
-            <ThreadsIcon className="w-5 h-5" />
-          </div>
-        }
-      >
-        <form onSubmit={handleSaveRule} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                Nama Aturan
-              </label>
-              <input
-                type="text"
-                required
-                value={ruleForm.name}
-                onChange={(e) => setRuleForm((p) => ({ ...p, name: e.target.value }))}
-                className="w-full rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246] px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:border-orange-500"
-              />
-            </div>
-
-            <CustomSelect
-              label="Mode Balasan"
-              value={ruleForm.mode}
-              onChange={(val) => setRuleForm((p) => ({ ...p, mode: val }))}
-              options={[
-                { value: "HYBRID", label: "Hybrid: Keyword Dulu -> Sisanya AI (Rekomendasi)" },
-                { value: "AI_ONLY", label: "AI Smart Reply Penuh (Semua Komentar)" },
-                { value: "KEYWORD_ONLY", label: "Hanya Keyword + Spintax Template" },
-              ]}
-              size="sm"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <CustomSelect
-              label="Target Postingan Threads"
-              value={ruleForm.triggerType}
-              onChange={(val) => setRuleForm((p) => ({ ...p, triggerType: val }))}
-              options={[
-                { value: "ALL_POSTS", label: "Semua Postingan Utas (All Posts)" },
-                { value: "SPECIFIC_POST", label: "Postingan Utas Tertentu" },
-              ]}
-              size="sm"
-            />
-
-            <CustomSelect
-              label="Kedalaman Komentar"
-              value={ruleForm.replyToLevel}
-              onChange={(val) => setRuleForm((p) => ({ ...p, replyToLevel: val }))}
-              options={[
-                { value: "TOP_LEVEL", label: "Komentar Utama Saja (Anti-Loop)" },
-                { value: "ALL_LEVELS", label: "Semua Balasan (Termasuk Sub-Reply)" },
-              ]}
-              size="sm"
-            />
-          </div>
-
-          {ruleForm.triggerType === "SPECIFIC_POST" && (
-            <div className="rounded-xl border border-dashed border-gray-300 dark:border-[#2C3246] p-4 bg-gray-50/70 dark:bg-[#0A1128] space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-gray-900 dark:text-white">
-                  Pilih Postingan Threads Anda
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleLoadPosts}
-                  disabled={!isLinked || isLoadingPosts}
-                >
-                  {isLoadingPosts ? "Memuat..." : "Muat Postingan Terbaru"}
-                </Button>
-              </div>
-
-              {threadsPosts.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
-                  {threadsPosts.map((post) => (
-                    <button
-                      key={post.id}
-                      type="button"
-                      onClick={() =>
-                        setRuleForm((p) => ({
-                          ...p,
-                          specificPostId: post.id,
-                          specificPostText: post.text || p.specificPostText,
-                        }))
-                      }
-                      className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                        ruleForm.specificPostId === post.id
-                          ? "bg-orange-500/10 border-orange-500 font-bold text-gray-900 dark:text-white"
-                          : "bg-white dark:bg-[#141B31] border-gray-200 dark:border-[#2C3246] text-gray-700 dark:text-gray-300"
-                      }`}
-                    >
-                      <div className="line-clamp-2">
-                        {post.text || `(Post Media ${post.mediaType})`}
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-1">
-                        {post.dateFormatted} · ID: {post.id}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <input
-                type="text"
-                value={ruleForm.specificPostId}
-                onChange={(e) => setRuleForm((p) => ({ ...p, specificPostId: e.target.value }))}
-                placeholder="ID Postingan Threads (otomatis terisi saat dipilih di atas)"
-                className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
-              />
-            </div>
-          )}
-
-          {(ruleForm.mode === "KEYWORD_ONLY" || ruleForm.mode === "HYBRID") && (
-            <div className="rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50/70 dark:bg-[#0A1128] p-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                <Zap className="w-4 h-4 text-orange-500" />
-                <span>Pengaturan Balasan Kata Kunci Cepat (Maks 500 Karakter)</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1">
-                  <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                    Kata Kunci Pemicu (pisahkan koma)
-                  </label>
-                  <input
-                    type="text"
-                    value={ruleForm.keywords}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, keywords: e.target.value }))}
-                    placeholder="mau, info, link, spill"
-                    className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                  />
-                </div>
-                <CustomSelect
-                  label="Tipe Cocok"
-                  value={ruleForm.keywordMatchStyle}
-                  onChange={(val) => setRuleForm((p) => ({ ...p, keywordMatchStyle: val }))}
-                  options={["Contains", "Match", "Starts with"]}
-                  size="sm"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                  Variasi Template Balasan (1 baris = 1 variasi acak · dukung {"@{username}"} & Spintax {"{Halo|Hai}"})
-                </label>
-                <textarea
-                  rows={3}
-                  value={ruleForm.replyTemplatesText}
-                  onChange={(e) =>
-                    setRuleForm((p) => ({ ...p, replyTemplatesText: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                />
-              </div>
-
-              <SpintaxAntiSpamTips context="comment" />
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                  Link CTA Publik (opsional)
-                </label>
-                <input
-                  type="url"
-                  value={ruleForm.replyCtaUrl}
-                  onChange={(e) => setRuleForm((p) => ({ ...p, replyCtaUrl: e.target.value }))}
-                  placeholder="https://lynk.id/link-kamu"
-                  className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                />
-              </div>
-            </div>
-          )}
-
-          {(ruleForm.mode === "AI_ONLY" || ruleForm.mode === "HYBRID") && (
-            <div className="rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50/70 dark:bg-[#0A1128] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                  <Bot className="w-4 h-4 text-emerald-500" />
-                  <span>Otak AI Smart Reply (Groq AI)</span>
-                </div>
-                <Switch
-                  size="sm"
-                  checked={ruleForm.aiEnabled}
-                  onChange={(val) => setRuleForm((p) => ({ ...p, aiEnabled: val }))}
-                  label="Aktif"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <CustomSelect
-                  label="Model Groq AI"
-                  value={ruleForm.aiModel}
-                  onChange={(val) => setRuleForm((p) => ({ ...p, aiModel: val }))}
-                  options={[
-                    { value: "openai/gpt-oss-120b", label: "OpenAI 120B (Paling Natural)" },
-                    { value: "openai/gpt-oss-20b", label: "OpenAI 20B (Super Cepat)" },
-                    { value: "qwen/qwen3.8-27b", label: "Qwen 3.8 27B (Luwes Indonesia)" },
-                  ]}
-                  size="sm"
-                />
-                <CustomSelect
-                  label="Gaya Bahasa"
-                  value={ruleForm.aiTone}
-                  onChange={(val) => setRuleForm((p) => ({ ...p, aiTone: val }))}
-                  options={["Ramah & Natural", "Santai Sesama Kreator", "Profesional & Sopan"]}
-                  size="sm"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                  Persona & Karakter Akun
-                </label>
-                <input
-                  type="text"
-                  value={ruleForm.aiPersona}
-                  onChange={(e) => setRuleForm((p) => ({ ...p, aiPersona: e.target.value }))}
-                  className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                  Konteks Produk / Knowledge Base (Anti-Halusinasi)
-                </label>
-                <textarea
-                  rows={3}
-                  value={ruleForm.aiProductContext}
-                  onChange={(e) =>
-                    setRuleForm((p) => ({ ...p, aiProductContext: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                    Link CTA AI (saat user tanya info/link)
-                  </label>
-                  <input
-                    type="url"
-                    value={ruleForm.aiCtaLink}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, aiCtaLink: e.target.value }))}
-                    placeholder="https://lynk.id/link-kamu"
-                    className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                    Maks Balasan ke User Sama / Post
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={ruleForm.maxRepliesPerUser}
-                    onChange={(e) =>
-                      setRuleForm((p) => ({
-                        ...p,
-                        maxRepliesPerUser: Number(e.target.value) || 2,
-                      }))
-                    }
-                    className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Live Simulator Box */}
-          <div className="rounded-xl border border-orange-200 dark:border-orange-900/40 bg-orange-50/50 dark:bg-orange-950/15 p-4 space-y-3">
-            <div className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <Play className="w-3.5 h-3.5 text-orange-500" />
-              <span>Simulasi Live Balas Komentar Threads</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={simInput}
-                onChange={(e) => setSimInput(e.target.value)}
-                placeholder="Ketik contoh komentar audiens di sini..."
-                className="flex-1 rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-              />
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={handleRunSimulation}
-                disabled={simLoading}
-                isLoading={simLoading}
-                icon={
-                  simLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Send className="w-3.5 h-3.5" />
-                  )
-                }
-              >
-                Uji
-              </Button>
-            </div>
-
-            {simResult && (
-              <div className="p-3 rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] text-xs space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="text-orange-500">
-                    Mode Terpilih: {simResult.replyMode}{" "}
-                    {simResult.modelUsed ? `(${simResult.modelUsed})` : ""}
-                  </span>
-                  <span className="text-gray-400">{simResult.replyText.length} / 500 char</span>
-                </div>
-                <p className="text-gray-900 dark:text-white whitespace-pre-wrap">
-                  {simResult.replyText}
-                </p>
-                <p className="text-[10px] text-gray-400">{simResult.reason}</p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-2 border-t border-gray-100 dark:border-[#2C3246]">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={() => setIsRuleModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={isPending}
-              isLoading={isPending}
-              icon={<CheckCircle2 className="w-4 h-4" />}
-            >
-              {isPending ? "Menyimpan..." : "Simpan Automation"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        ruleForm={ruleForm}
+        setRuleForm={setRuleForm}
+        onSaveRule={handleSaveRule}
+        isPending={isPending}
+        isLinked={isLinked}
+        isFeedLive={isFeedLive}
+        isLoadingPosts={isLoadingPosts}
+        threadsPosts={threadsPosts}
+        onRefreshPosts={handleLoadPosts}
+        activeAgent={activeAgent}
+        simInput={simInput}
+        setSimInput={setSimInput}
+        simLoading={simLoading}
+        simResult={simResult}
+        onRunSimulation={handleRunSimulation}
+      />
     </div>
   );
 }
