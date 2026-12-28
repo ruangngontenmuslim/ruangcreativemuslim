@@ -1,21 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  Plus,
+  Bot,
+  Check,
+  Filter,
+  MoreVertical,
   Pencil,
+  Plus,
   Trash2,
   Unlink,
-  MoreVertical,
-  Lock,
-  Sparkles,
-  CheckCircle2,
-  Clock,
-  SlidersHorizontal,
 } from "lucide-react";
 import { BackButton } from "@/components/ui/BackButton";
-import { Button } from "@/components/ui/Button";
 import { ThreadsIcon } from "../components/AutomationIcons";
 
 interface ThreadsAgentListSectionProps {
@@ -36,11 +32,9 @@ interface ThreadsAgentListSectionProps {
 
 export function ThreadsAgentListSection({
   agents,
-  agentLimit,
   filterStatus,
   setFilterStatus,
   isAdmin,
-  isProThreads,
   onBackToPlatformHub,
   onOpenCreateAgentModal,
   onSelectAgent,
@@ -49,7 +43,22 @@ export function ThreadsAgentListSection({
   onDeleteAgent,
   onRenewAgent,
 }: ThreadsAgentListSectionProps) {
-  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [activeDropdownAgentId, setActiveDropdownAgentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest(".threads-agent-filter-dropdown")) {
+        setIsFilterOpen(false);
+      }
+      if (!target.closest(".threads-agent-dropdown-menu")) {
+        setActiveDropdownAgentId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const filteredAgents = useMemo(() => {
     return (agents || []).filter((ag) => {
@@ -60,278 +69,325 @@ export function ThreadsAgentListSection({
   }, [agents, filterStatus]);
 
   return (
-    <div
-      className="space-y-6 animate-in fade-in duration-200"
-      onClick={() => setOpenDropdownId(null)}
-    >
-      {/* Back to Hub */}
+    <div className="animate-in fade-in duration-200 space-y-6">
+      {/* Top Navigation / Breadcrumb to Hub */}
       <div>
-        <BackButton onClick={onBackToPlatformHub} title="Kembali ke Pilih Platform" />
+        <BackButton onClick={onBackToPlatformHub} />
       </div>
 
-      {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gray-100 dark:bg-[#1E2746] text-gray-800 dark:text-gray-200 text-xs font-semibold">
-            <ThreadsIcon className="w-3.5 h-3.5" />
-            <span>Meta Threads API</span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold font-heading text-gray-900 dark:text-white tracking-tight">
+      {/* Header & Actions Card (1:1 InstagramAgentListSection) */}
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border border-gray-200 dark:border-[#2C3246] rounded-2xl p-6 bg-white dark:bg-[#141B31] shadow-sm">
+        <div className="mb-2 md:mb-0">
+          <h1 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-1">
             Threads Automation
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-xl">
-            Balas komentar utas Threads otomatis 24/7 menggunakan Hybrid Keyword & Groq AI Smart Reply.
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Kelola asisten agen otomasi untuk akun Threads Anda. 1 Agen mewakili 1 akun Threads yang terhubung.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="px-3 py-2 rounded-xl bg-gray-100 dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] text-xs font-semibold text-gray-700 dark:text-gray-300">
-            Slot: {agents.length} / {isAdmin ? "∞" : agentLimit}
+        <div className="flex items-center gap-2 mt-2 md:mt-0 w-full md:w-auto self-start sm:self-auto shrink-0">
+          {/* Filter Dropdown */}
+          <div className="relative threads-agent-filter-dropdown">
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
+              className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer ${
+                filterStatus !== "ALL"
+                  ? "border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                  : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#1f2947]"
+              }`}
+            >
+              <Filter className="w-4 h-4" />
+              <span>Filter</span>
+              {filterStatus !== "ALL" && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              )}
+            </button>
+
+            {isFilterOpen && (
+              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] shadow-2xl py-2 z-30 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Status Koneksi
+                </div>
+                {(
+                  [
+                    { value: "ALL", label: "Semua Status" },
+                    { value: "LINKED", label: "Terhubung Meta" },
+                    { value: "UNLINKED", label: "Belum Terhubung" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setFilterStatus(opt.value);
+                      setIsFilterOpen(false);
+                    }}
+                    className={`w-full px-4 py-2 text-left text-xs font-medium flex items-center justify-between cursor-pointer transition-colors ${
+                      filterStatus === opt.value
+                        ? "bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 font-bold"
+                        : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5"
+                    }`}
+                  >
+                    {opt.label}
+                    {filterStatus === opt.value && (
+                      <Check className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 stroke-[2.5]" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <Button
-            variant="primary"
-            size="md"
+          {/* Tombol Buat Agen Baru */}
+          <button
+            type="button"
             onClick={onOpenCreateAgentModal}
-            icon={<Plus className="w-4 h-4" />}
+            className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm shadow-md shadow-orange-500/20 hover:shadow-orange-500/30 flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
-            Tambah Agen
-          </Button>
+            <Plus className="w-4 h-4" />
+            <span>Buat Agen Baru</span>
+          </button>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      {agents.length > 0 && (
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246]">
-            {(
-              [
-                { id: "ALL", label: `Semua (${agents.length})` },
-                {
-                  id: "LINKED",
-                  label: `Terhubung (${agents.filter((a) => a.isLinked).length})`,
-                },
-                {
-                  id: "UNLINKED",
-                  label: `Belum Konek (${agents.filter((a) => !a.isLinked).length})`,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilterStatus(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  filterStatus === tab.id
-                    ? "bg-white dark:bg-[#141B31] text-gray-900 dark:text-white shadow-xs"
-                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+      {/* List Agen: Empty State vs Cards Grid */}
+      {agents.length === 0 ? (
+        <div className="w-full rounded-2xl border-2 border-dashed border-gray-200 dark:border-[#2C3246] p-8 sm:p-12 text-center bg-gray-50/50 dark:bg-white/[0.02] flex flex-col items-center justify-center">
+          <div className="w-16 h-16 rounded-2xl bg-orange-500/10 text-orange-500 flex items-center justify-center mb-4 shadow-sm">
+            <Bot className="w-8 h-8" />
           </div>
-
-          {!isProThreads && !isAdmin && (
-            <Link
-              href="/?pricing=true&cat=threads"
-              className="text-xs font-bold text-orange-500 hover:underline flex items-center gap-1"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Perpanjang / Tambah Slot Threads →
-            </Link>
-          )}
-        </div>
-      )}
-
-      {/* Agent Cards or Empty State */}
-      {filteredAgents.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-gray-200 dark:border-[#2C3246] p-8 sm:p-12 text-center bg-white dark:bg-[#141B31] flex flex-col items-center justify-center">
-          <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-[#1E2746] text-gray-900 dark:text-white flex items-center justify-center mb-4">
-            <ThreadsIcon className="w-7 h-7" />
-          </div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1.5">
-            {agents.length === 0
-              ? "Belum Ada Agen Threads"
-              : "Tidak Ada Agen Pada Filter Ini"}
+          <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white mb-2">
+            Belum Ada Agen Otomasi
           </h3>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto leading-relaxed mb-5">
-            {agents.length === 0
-              ? "Buat agen pertama Anda lalu sambungkan profil Threads resmi melalui OAuth Meta atau Token Uji Coba."
-              : "Coba ubah filter status di atas atau tambah agen baru untuk akun Threads lainnya."}
+          <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto leading-relaxed">
+            Buat agen pertama Anda untuk menghubungkan akun Threads dan mengotomasi balasan komentar secara cerdas dan efisien.
           </p>
-          {agents.length === 0 && (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={onOpenCreateAgentModal}
-              icon={<Plus className="w-4 h-4" />}
-            >
-              Buat Agen Threads Pertama
-            </Button>
-          )}
+        </div>
+      ) : filteredAgents.length === 0 ? (
+        <div className="w-full rounded-2xl border border-gray-200 dark:border-[#2C3246] p-8 text-center bg-white dark:bg-[#141B31] shadow-sm">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            Tidak ada agen dengan status filter yang dipilih.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilterStatus("ALL")}
+            className="text-xs font-bold text-orange-500 hover:underline cursor-pointer"
+          >
+            Reset Filter
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-          {filteredAgents.map((ag) => {
-            const canDelete =
-              !ag.isLinked && (isAdmin || !ag.boundThreadsUserId);
-            const isDropdownOpen = openDropdownId === ag.id;
-
-            return (
-              <div
-                key={ag.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectAgent(ag.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") onSelectAgent(ag.id);
-                }}
-                className="group relative rounded-2xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] p-5 shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-13 h-13 rounded-full border border-gray-200 dark:border-[#2C3246] bg-gray-100 dark:bg-[#0A1128] overflow-hidden flex items-center justify-center shrink-0">
-                      {ag.profilePicUrl ? (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
+          {filteredAgents.map((agent: any) => (
+            <div
+              key={agent.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                if (agent.isExpired && !isAdmin) {
+                  onRenewAgent(agent);
+                  return;
+                }
+                onSelectAgent(agent.id);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  if (agent.isExpired && !isAdmin) {
+                    onRenewAgent(agent);
+                    return;
+                  }
+                  onSelectAgent(agent.id);
+                }
+              }}
+              className="group relative flex items-center justify-between rounded-[16px] sm:rounded-[20px] border-2 border-gray-200 dark:border-[#2C3246] p-4 sm:p-5 text-left transition-all duration-200 cursor-pointer overflow-hidden bg-white dark:bg-[#141B31] hover:border-rn-accent dark:hover:border-orange-500/50 hover:shadow-xl hover:-translate-y-1 hover:shadow-gray-200 dark:hover:shadow-black/50 gap-4 sm:gap-6"
+            >
+              {/* Sisi Kiri & Tengah: Avatar + Informasi */}
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                <div className="relative shrink-0">
+                  {agent.isLinked ? (
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-gray-200 dark:border-[#2C3246] bg-gray-100 dark:bg-[#0A1128] overflow-hidden flex items-center justify-center shadow-2xs">
+                      {agent.profilePicUrl ? (
                         <img
-                          src={ag.profilePicUrl}
-                          alt={ag.username || ag.name}
+                          src={agent.profilePicUrl}
+                          alt={agent.name}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = "none";
+                          }}
                         />
                       ) : (
-                        <ThreadsIcon className="w-6 h-6 text-gray-800 dark:text-gray-200" />
+                        <div className="w-full h-full bg-[#f43f5e] text-white font-extrabold flex items-center justify-center text-center p-1.5 text-[11px] sm:text-xs leading-tight select-none">
+                          {agent.name.toUpperCase()}
+                        </div>
                       )}
                     </div>
-
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-base text-gray-900 dark:text-white truncate group-hover:text-orange-500 transition-colors">
-                        {ag.name}
-                      </h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                        {ag.isLinked
-                          ? `@${ag.username}`
-                          : ag.boundUsername
-                          ? `Terputus (Terkunci @${ag.boundUsername})`
-                          : "Belum terhubung ke Threads"}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        {ag.isExpired && !isAdmin ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                            <Clock className="w-3 h-3" /> Kadaluarsa
-                          </span>
-                        ) : ag.isLinked ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                            <CheckCircle2 className="w-3 h-3" /> Terhubung
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400">
-                            Belum Konek
-                          </span>
-                        )}
-
-                        {ag.boundThreadsUserId && (
-                          <span
-                            title={`Slot terkunci untuk @${ag.boundUsername || "akun"}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 dark:bg-[#0A1128] text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-[#2C3246]"
-                          >
-                            <Lock className="w-2.5 h-2.5" />@{ag.boundUsername || "locked"}
-                          </span>
-                        )}
-                      </div>
+                  ) : (
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center">
+                      <ThreadsIcon className="w-12 h-12 sm:w-14 sm:h-14 text-gray-800 dark:text-gray-200" />
                     </div>
-                  </div>
+                  )}
+                </div>
 
-                  {/* Dropdown Menu */}
-                  <div
-                    className="relative shrink-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpenDropdownId(isDropdownOpen ? null : ag.id);
-                    }}
+                {/* Detail Info: Nama, Deskripsi, Status */}
+                <div className="min-w-0 flex-1">
+                  <h3
+                    className="font-bold text-base sm:text-lg text-gray-900 dark:text-white leading-tight group-hover:text-rn-accent transition-colors"
+                    title={agent.name}
                   >
-                    <button
-                      type="button"
-                      className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#1E2746] transition-colors cursor-pointer"
-                      aria-label="Opsi Agen"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-
-                    {isDropdownOpen && (
-                      <div
-                        className="absolute right-0 top-10 w-44 rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] shadow-xl py-1.5 z-30"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenDropdownId(null);
-                            onOpenEditAgentModal(ag);
-                          }}
-                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#1E2746] flex items-center gap-2 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" /> Ubah Nama
-                        </button>
-                        {ag.isLinked && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOpenDropdownId(null);
-                              onDisconnectAgent(ag);
-                            }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 cursor-pointer"
-                          >
-                            <Unlink className="w-3.5 h-3.5" /> Putuskan Koneksi
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOpenDropdownId(null);
-                              onDeleteAgent(ag);
-                            }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" /> Hapus Agen
-                          </button>
+                    {agent.name}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-normal mt-1">
+                    {agent.isLinked
+                      ? "Otomatisasi komentar Threads aktif 24/7"
+                      : agent.boundUsername
+                      ? `Terkunci untuk akun @${agent.boundUsername}`
+                      : "Silahkan untuk hubungkan akun Threads anda"}
+                  </p>
+                  <div className="mt-1 sm:mt-1.5">
+                    {agent.isExpired && !isAdmin ? (
+                      <span className="text-xs sm:text-sm font-semibold text-rose-500 dark:text-rose-400 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                        Masa Aktif Berakhir{" "}
+                        {agent.expiredAt
+                          ? `(${new Date(agent.expiredAt).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })})`
+                          : ""}
+                      </span>
+                    ) : agent.isLinked ? (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                          Terhubung
+                        </span>
+                        {agent.expiredAt && (
+                          <span className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-normal">
+                            (Aktif s/d{" "}
+                            {new Date(agent.expiredAt).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                            )
+                          </span>
                         )}
                       </div>
+                    ) : agent.boundUsername ? (
+                      <span className="text-xs sm:text-sm font-semibold text-amber-600 dark:text-amber-400">
+                        Terputus (Terkunci @{agent.boundUsername})
+                      </span>
+                    ) : (
+                      <span className="text-xs sm:text-sm font-semibold text-gray-400 dark:text-gray-500">
+                        Belum Terhubung
+                      </span>
                     )}
                   </div>
                 </div>
+              </div>
 
-                {/* Expiry Notice or Footer Stats */}
-                {ag.isExpired && !isAdmin ? (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 flex items-center justify-between gap-2"
+              {/* Sisi Kanan: Menu Titik Tiga (Atas) & Tombol Buka (Bawah) */}
+              <div className="flex flex-col items-end justify-between self-stretch shrink-0 py-0.5 pl-2 sm:pl-3">
+                <div
+                  className="relative threads-agent-dropdown-menu"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveDropdownAgentId(
+                        activeDropdownAgentId === agent.id ? null : agent.id
+                      );
+                    }}
+                    className="p-1 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                    title="Opsi Agen"
                   >
-                    <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                      Masa aktif berakhir. Automasi dijeda.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onRenewAgent(ag)}
-                      className="px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
-                    >
-                      Perpanjang
-                    </button>
-                  </div>
+                    <MoreVertical className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                  </button>
+
+                  {activeDropdownAgentId === agent.id && (
+                    <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] shadow-xl py-1 z-30 animate-in fade-in zoom-in-95">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveDropdownAgentId(null);
+                          onOpenEditAgentModal(agent);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer text-left transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-gray-500" />
+                        <span>Ubah Nama Agen</span>
+                      </button>
+
+                      {agent.isLinked && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveDropdownAgentId(null);
+                            onDisconnectAgent(agent);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 cursor-pointer text-left"
+                        >
+                          <Unlink className="w-3.5 h-3.5" />
+                          <span>Putuskan Koneksi</span>
+                        </button>
+                      )}
+
+                      {agent.boundThreadsUserId && !isAdmin ? (
+                        <div className="px-3.5 py-2 text-[10px] text-gray-400 dark:text-gray-500 italic border-t border-gray-100 dark:border-[#2C3246]">
+                          Terkunci permanen ke @{agent.boundUsername || agent.username}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveDropdownAgentId(null);
+                            onDeleteAgent(agent);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 border-t border-gray-100 dark:border-[#2C3246] cursor-pointer text-left"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Hapus Agen</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tombol Buka / Perpanjang */}
+                {agent.isExpired && !isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRenewAgent(agent);
+                    }}
+                    className="whitespace-nowrap shrink-0 bg-orange-500 hover:bg-orange-600 text-white rounded-lg px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-bold shadow-sm shadow-orange-500/20 transition-all cursor-pointer"
+                  >
+                    Perpanjang
+                  </button>
                 ) : (
-                  <div className="pt-3 border-t border-gray-100 dark:border-[#2C3246] flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                    <span>
-                      {ag.rulesCount || 0} aturan · {ag.stats?.totalReplies || 0} balasan
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-orange-500">
-                      <SlidersHorizontal className="w-3.5 h-3.5" /> Kelola →
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectAgent(agent.id);
+                    }}
+                    className="whitespace-nowrap shrink-0 bg-[#f97316] hover:bg-[#ea580c] dark:bg-[#f97316] dark:hover:bg-[#fb923c] text-white rounded-lg px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold shadow-sm shadow-orange-500/20 transition-all cursor-pointer"
+                  >
+                    Buka
+                  </button>
                 )}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
     </div>

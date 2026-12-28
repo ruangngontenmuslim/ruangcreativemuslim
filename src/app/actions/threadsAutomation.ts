@@ -789,6 +789,59 @@ export async function deleteThreadsRuleAction(ruleId: string) {
   }
 }
 
+export async function duplicateThreadsRuleAction(ruleId: string) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return { success: false as const, error: "Unauthorized" };
+    }
+
+    const isAdmin = isAdminEmail(session.user.email);
+    const rule = await prisma.threadsAutomationRule.findUnique({
+      where: { id: ruleId },
+      include: { account: true },
+    });
+    if (!rule || (!isAdmin && rule.account.userId !== session.user.id)) {
+      return { success: false as const, error: "Aturan tidak ditemukan." };
+    }
+
+    await assertProThreads(session.user.id, session.user.email, rule.accountId);
+
+    const created = await prisma.threadsAutomationRule.create({
+      data: {
+        accountId: rule.accountId,
+        name: `${rule.name} (Salinan)`,
+        triggerType: rule.triggerType,
+        specificPostId: rule.specificPostId,
+        specificPostText: rule.specificPostText,
+        mode: rule.mode,
+        keywords: rule.keywords,
+        keywordMatchStyle: rule.keywordMatchStyle,
+        replyTemplates: rule.replyTemplates,
+        replyCtaUrl: rule.replyCtaUrl,
+        aiEnabled: rule.aiEnabled,
+        aiPersona: rule.aiPersona,
+        aiProductContext: rule.aiProductContext,
+        aiCtaLink: rule.aiCtaLink,
+        aiTone: rule.aiTone,
+        aiModel: rule.aiModel,
+        replyToLevel: rule.replyToLevel,
+        maxRepliesPerUser: rule.maxRepliesPerUser,
+        isActive: false,
+      },
+    });
+
+    invalidateThreadsCache();
+    revalidatePath("/ruang-automation");
+    return { success: true as const, rule: JSON.parse(JSON.stringify(created)) };
+  } catch (err: any) {
+    return {
+      success: false as const,
+      error: err.message || "Gagal menduplikasi aturan Threads.",
+    };
+  }
+}
+
 export async function hideThreadsReplyAction(logId: string, hide: boolean) {
   try {
     const session = await auth();

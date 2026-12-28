@@ -302,8 +302,8 @@ export function ThreadsWorkspace({
       <Modal
         isOpen={isCreateAgentOpen}
         onClose={() => setIsCreateAgentOpen(false)}
-        title="Buat Agen Threads Baru"
-        description="1 Slot Agen mewakili 1 profil akun Threads Anda."
+        title="Buat Agen Baru"
+        description="Beri nama untuk agen otomasi akun Threads Anda."
         icon={
           <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center">
             <ThreadsIcon className="w-5 h-5" />
@@ -312,10 +312,10 @@ export function ThreadsWorkspace({
       >
         <form onSubmit={handleCreateAgent} className="space-y-4">
           <Input
-            label="Nama Label Akun Threads"
+            label="Nama Agen"
             value={newAgentName}
             onChange={(e) => setNewAgentName(e.target.value)}
-            placeholder="Misal: Threads Brand Utama"
+            placeholder="Misal: Agen Ruang Creative, Agen Brand Threads"
             autoFocus
             required
           />
@@ -347,8 +347,8 @@ export function ThreadsWorkspace({
       <Modal
         isOpen={Boolean(editAgentData)}
         onClose={() => setEditAgentData(null)}
-        title="Ubah Nama Agen Threads"
-        description="Perbarui label pengenal agen ini."
+        title="Ubah Nama Agen"
+        description="Perbarui nama panggilan untuk agen ini."
       >
         <form onSubmit={handleSaveEditAgent} className="space-y-4">
           <Input
