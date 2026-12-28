@@ -58,17 +58,17 @@ export function ThreadsWorkspace({
   const [isPayToCreateModalOpen, setIsPayToCreateModalOpen] = useState(false);
   const [renewAgentModalData, setRenewAgentModalData] = useState<any | null>(null);
 
-  const swrKey = isLoggedIn ? ["threadsAutomation", selectedAgentId || "default"] : null;
+  // Gunakan kunci tunggal "threadsAutomation" agar cocok 1:1 dengan preload AppShellLayout
+  // dan tampil instan 0ms saat membuka Agen maupun kartu Aturan.
   const { data, mutate } = useSWR(
-    swrKey,
+    isLoggedIn ? "threadsAutomation" : null,
     () => getThreadsAutomationDataAction(selectedAgentId || undefined),
     {
-      fallbackData:
-        initialData &&
-        (!selectedAgentId || initialData?.account?.id === selectedAgentId)
-          ? initialData
-          : undefined,
+      fallbackData: initialData || undefined,
+      keepPreviousData: true,
       revalidateOnFocus: false,
+      revalidateIfStale: true,
+      dedupingInterval: 5000,
     }
   );
 
@@ -78,6 +78,8 @@ export function ThreadsWorkspace({
     account: null,
     rules: [],
     logs: [],
+    rulesByAccount: {},
+    logsByAccount: {},
     stats: {
       totalReplies: 0,
       keywordReplies: 0,
@@ -85,6 +87,7 @@ export function ThreadsWorkspace({
       failedReplies: 0,
       successRate: "100%",
     },
+    statsByAccount: {},
     quota: { quotaUsage: 0, quotaTotal: 250, replyQuotaUsage: 0, replyQuotaTotal: 1000 },
   };
 
@@ -92,6 +95,17 @@ export function ThreadsWorkspace({
   const agentLimit: number = resolvedData.agentLimit || 1;
   const activeAgent =
     agents.find((a) => a.id === selectedAgentId) || resolvedData.account || null;
+  const activeRules =
+    (activeAgent?.id && resolvedData.rulesByAccount?.[activeAgent.id]) ||
+    resolvedData.rules ||
+    [];
+  const activeLogs =
+    (activeAgent?.id && resolvedData.logsByAccount?.[activeAgent.id]) ||
+    resolvedData.logs ||
+    [];
+  const activeStats =
+    (activeAgent?.id && resolvedData.statsByAccount?.[activeAgent.id]) ||
+    resolvedData.stats;
 
   // Handle OAuth redirect feedback & initial agentId
   useEffect(() => {
@@ -145,6 +159,7 @@ export function ThreadsWorkspace({
       url.searchParams.set("platform", "threads");
       url.searchParams.set("agentId", agentId);
       window.history.pushState(null, "", url.toString());
+      window.dispatchEvent(new Event("app-shallow-navigate"));
     }
   };
 
@@ -276,10 +291,11 @@ export function ThreadsWorkspace({
         />
       ) : (
         <ThreadsStudioSection
+          key={activeAgent.id}
           activeAgent={activeAgent}
-          rules={resolvedData.rules || []}
-          logs={resolvedData.logs || []}
-          stats={resolvedData.stats}
+          rules={activeRules}
+          logs={activeLogs}
+          stats={activeStats}
           quota={resolvedData.quota}
           isAdmin={isAdmin}
           isProThreads={isProThreads}

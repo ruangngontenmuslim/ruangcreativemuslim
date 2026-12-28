@@ -55,6 +55,13 @@ async function assertProThreads(userId: string, email?: string | null, agentId?:
   );
 }
 
+const DEFAULT_THREADS_QUOTA = {
+  quotaUsage: 0,
+  quotaTotal: 250,
+  replyQuotaUsage: 0,
+  replyQuotaTotal: 1000,
+};
+
 const getCachedFreshThreadsData = unstable_cache(
   async (userId: string, isAdmin: boolean, targetAgentId?: string) => {
     const [userRecord, accounts] = await Promise.all([
@@ -77,17 +84,47 @@ const getCachedFreshThreadsData = unstable_cache(
     const agentLimit = userIsAdmin ? 999 : Math.max(1, userRecord?.threadsAgentLimit || 1);
     const accountIds = accounts.map((a) => a.id);
 
-    const allStats =
+    const [allStats, allRules, allLogs] =
       accountIds.length > 0
-        ? await prisma.threadsAutomationLog.groupBy({
-            by: ["accountId", "status", "replyMode"],
-            where: { accountId: { in: accountIds } },
-            _count: { id: true },
-          })
-        : [];
+        ? await Promise.all([
+            prisma.threadsAutomationLog.groupBy({
+              by: ["accountId", "status", "replyMode"],
+              where: { accountId: { in: accountIds } },
+              _count: { id: true },
+            }),
+            prisma.threadsAutomationRule.findMany({
+              where: { accountId: { in: accountIds } },
+              orderBy: { createdAt: "desc" },
+              include: {
+                _count: { select: { logs: true } },
+              },
+            }),
+            prisma.threadsAutomationLog.findMany({
+              where: { accountId: { in: accountIds } },
+              orderBy: { createdAt: "desc" },
+              take: Math.min(300, accountIds.length * 100),
+              include: {
+                rule: { select: { name: true, mode: true } },
+              },
+            }),
+          ])
+        : [[], [], []];
 
     const now = new Date();
     const statsByAccount: Record<string, any> = {};
+    const rulesByAccount: Record<string, any[]> = {};
+    const logsByAccount: Record<string, any[]> = {};
+
+    for (const r of allRules) {
+      if (!rulesByAccount[r.accountId]) rulesByAccount[r.accountId] = [];
+      rulesByAccount[r.accountId].push(r);
+    }
+    for (const l of allLogs) {
+      if (!logsByAccount[l.accountId]) logsByAccount[l.accountId] = [];
+      if (logsByAccount[l.accountId].length < 100) {
+        logsByAccount[l.accountId].push(l);
+      }
+    }
 
     const agents = accounts.map((acc) => {
       const rows = allStats.filter((s) => s.accountId === acc.id);
@@ -165,6 +202,8 @@ const getCachedFreshThreadsData = unstable_cache(
         account: null,
         rules: [],
         logs: [],
+        rulesByAccount,
+        logsByAccount,
         stats: {
           totalReplies: 0,
           keywordReplies: 0,
@@ -173,50 +212,20 @@ const getCachedFreshThreadsData = unstable_cache(
           successRate: "100%",
         },
         statsByAccount,
-        quota: { quotaUsage: 0, quotaTotal: 250, replyQuotaUsage: 0, replyQuotaTotal: 1000 },
+        quota: { ...DEFAULT_THREADS_QUOTA },
       };
     }
 
-    const [rules, logs] = await Promise.all([
-      prisma.threadsAutomationRule.findMany({
-        where: { accountId: activeAccount.id },
-        orderBy: { createdAt: "desc" },
-        include: {
-          _count: { select: { logs: true } },
-        },
-      }),
-      prisma.threadsAutomationLog.findMany({
-        where: { accountId: activeAccount.id },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        include: {
-          rule: { select: { name: true, mode: true } },
-        },
-      }),
-    ]);
-
     const activeAgentSummary = agents.find((a) => a.id === activeAccount.id);
-    const isLinked = Boolean(activeAgentSummary?.isLinked);
-
-    const quota =
-      isLinked && activeAccount.accessToken
-        ? await getThreadsPublishingQuota(
-            activeAccount.threadsUserId,
-            activeAccount.accessToken
-          ).catch(() => ({
-            quotaUsage: 0,
-            quotaTotal: 250,
-            replyQuotaUsage: 0,
-            replyQuotaTotal: 1000,
-          }))
-        : { quotaUsage: 0, quotaTotal: 250, replyQuotaUsage: 0, replyQuotaTotal: 1000 };
 
     return {
       agents,
       agentLimit,
       account: activeAgentSummary || null,
-      rules,
-      logs,
+      rules: rulesByAccount[activeAccount.id] || [],
+      logs: logsByAccount[activeAccount.id] || [],
+      rulesByAccount,
+      logsByAccount,
       stats: statsByAccount[activeAccount.id] || {
         totalReplies: 0,
         keywordReplies: 0,
@@ -225,10 +234,10 @@ const getCachedFreshThreadsData = unstable_cache(
         successRate: "100%",
       },
       statsByAccount,
-      quota,
+      quota: { ...DEFAULT_THREADS_QUOTA },
     };
   },
-  ["threads-automation-data-v1"],
+  ["threads-automation-data-v2"],
   { revalidate: 60, tags: ["threads-automation"] }
 );
 
@@ -243,6 +252,8 @@ export async function getThreadsAutomationDataAction(targetAgentId?: string) {
         account: null,
         rules: [],
         logs: [],
+        rulesByAccount: {},
+        logsByAccount: {},
         stats: {
           totalReplies: 0,
           keywordReplies: 0,
@@ -251,7 +262,7 @@ export async function getThreadsAutomationDataAction(targetAgentId?: string) {
           successRate: "100%",
         },
         statsByAccount: {},
-        quota: { quotaUsage: 0, quotaTotal: 250, replyQuotaUsage: 0, replyQuotaTotal: 1000 },
+        quota: { ...DEFAULT_THREADS_QUOTA },
       };
     }
 
@@ -270,6 +281,8 @@ export async function getThreadsAutomationDataAction(targetAgentId?: string) {
       account: null,
       rules: [],
       logs: [],
+      rulesByAccount: {},
+      logsByAccount: {},
       stats: {
         totalReplies: 0,
         keywordReplies: 0,
@@ -278,8 +291,39 @@ export async function getThreadsAutomationDataAction(targetAgentId?: string) {
         successRate: "100%",
       },
       statsByAccount: {},
-      quota: { quotaUsage: 0, quotaTotal: 250, replyQuotaUsage: 0, replyQuotaTotal: 1000 },
+      quota: { ...DEFAULT_THREADS_QUOTA },
     };
+  }
+}
+
+export async function getThreadsQuotaAction(accountId: string) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id || !accountId) {
+      return { success: false as const, quota: { ...DEFAULT_THREADS_QUOTA } };
+    }
+
+    const isAdmin = isAdminEmail(session.user.email);
+    const account = await prisma.threadsAccount.findFirst({
+      where: isAdmin ? { id: accountId } : { id: accountId, userId: session.user.id },
+      select: { threadsUserId: true, accessToken: true },
+    });
+
+    if (
+      !account?.accessToken ||
+      account.threadsUserId.startsWith("pending_") ||
+      account.threadsUserId.startsWith("unlinked_")
+    ) {
+      return { success: true as const, quota: { ...DEFAULT_THREADS_QUOTA } };
+    }
+
+    const quota = await getThreadsPublishingQuota(
+      account.threadsUserId,
+      account.accessToken
+    );
+    return { success: true as const, quota };
+  } catch {
+    return { success: false as const, quota: { ...DEFAULT_THREADS_QUOTA } };
   }
 }
 

@@ -133,9 +133,9 @@ export default async function RuangAutomationPage({
         initialPlatform !== "threads"
           ? getInstagramAutomationDataAction(initialAgentId || undefined)
           : Promise.resolve(initialData),
-        initialPlatform === "threads"
-          ? getThreadsAutomationDataAction(initialAgentId || undefined)
-          : Promise.resolve(null),
+        getThreadsAutomationDataAction(
+          initialPlatform === "threads" ? initialAgentId || undefined : undefined
+        ),
       ]);
       initialData = igRes;
       initialThreadsData = threadsRes;

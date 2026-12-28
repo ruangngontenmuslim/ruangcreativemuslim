@@ -50,6 +50,7 @@ import {
   disconnectThreadsAccountAction,
   duplicateThreadsRuleAction,
   getThreadsPostsAction,
+  getThreadsQuotaAction,
   hideThreadsReplyAction,
   retryFailedThreadsLogAction,
   saveThreadsRuleAction,
@@ -99,7 +100,7 @@ const DEFAULT_RULE_FORM: ThreadsRuleFormState = {
   keywords: "mau, info, link, minat, harga",
   keywordMatchStyle: "Contains",
   replyTemplatesText:
-    "@{username} {Halo kak|Siap kak}, detail lengkap & aksesnya bisa langsung cek link di sini ya! 😊\n@{username} Makasih udah mampir! {Ini infonya ya kak|Langsung cek detailnya di sini ya}",
+    "@{username} {Halo kak|Hai kak|Siap kak}, {info lengkapnya|detail aksesnya|panduan lengkapnya} bisa {langsung cek di bawah ini ya|dicek lewat tautan ini ya} 😊\n@{username} {Makasih udah mampir|Terima kasih sudah komentar}! {Ini dia aksesnya ya kak|Detail lengkapnya aku taruh di sini ya} 👇\n@{username} {Boleh banget kak|Gas kak|Monggo dicek kak}, {semua detailnya|panduan & link aksesnya} udah {aku siapkan di sini|ada di link bawah ya} ✨\n@{username} {Siap|Oke kak}, {silakan cek di sini ya|bisa langsung intip detailnya di sini ya} kalau mau lihat info lengkapnya 🙂\n@{username} {Pas banget nih|Kebetulan banget}! {Untuk detail lengkap dan cara aksesnya|Penjelasan lengkapnya} ada {di link ini ya kak|di tautan bawah ini ya}\n@{username} {Halo!|Hai!} {Biar nggak kelewat infonya|Supaya lebih jelas}, {cek langsung di sini ya kak|bisa langsung buka aksesnya di sini ya}\n@{username} {Izin kirim infonya ya kak|Ini link detailnya ya}, semoga {membantu|bermanfaat} ya 🙌",
   replyCtaUrl: "",
   aiEnabled: true,
   aiPersona:
@@ -147,6 +148,12 @@ export function ThreadsStudioSection({
   const [threadsPosts, setThreadsPosts] = useState<ThreadsPostItem[]>([]);
   const [isFeedLive, setIsFeedLive] = useState(false);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
+  const [liveQuota, setLiveQuota] = useState<{
+    quotaUsage: number;
+    quotaTotal: number;
+    replyQuotaUsage: number;
+    replyQuotaTotal: number;
+  } | null>(null);
 
   // Simulator inside Rule Studio Modal
   const [simInput, setSimInput] = useState("Kak, cara dapetin materinya gimana ya?");
@@ -566,6 +573,13 @@ export function ThreadsStudioSection({
                   !isLoadingPosts
                 ) {
                   void handleLoadPosts();
+                }
+                if (tab.id === "dashboard" && isLinked && activeAgent?.id && !liveQuota) {
+                  void getThreadsQuotaAction(activeAgent.id).then((res) => {
+                    if (res?.success && res.quota) {
+                      setLiveQuota(res.quota);
+                    }
+                  });
                 }
               }}
               className={`px-4 py-2 text-xs md:text-sm font-bold whitespace-nowrap transition-colors rounded-xl border cursor-pointer ${
@@ -1205,7 +1219,7 @@ export function ThreadsStudioSection({
                   {stats?.successRate || "100%"}
                 </div>
                 <p className="text-[11px] text-gray-400">
-                  Kuota 24j: {quota.replyQuotaUsage}/{quota.replyQuotaTotal}
+                  Kuota 24j: {(liveQuota || quota).replyQuotaUsage}/{(liveQuota || quota).replyQuotaTotal}
                 </p>
               </div>
             </div>
