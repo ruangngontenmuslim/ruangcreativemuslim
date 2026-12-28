@@ -928,6 +928,53 @@ export async function hideThreadsReplyAction(logId: string, hide: boolean) {
   }
 }
 
+async function executeRetryForThreadsLog(
+  log: any,
+  userGroqApiKey: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  let outgoingText = log.outgoingText || "";
+  let replyMode = log.replyMode;
+
+  if (!outgoingText && log.rule) {
+    const evaluation = await evaluateThreadsRuleResponse({
+      incomingText: log.incomingText,
+      fromUsername: log.fromUsername,
+      rootPostText: log.rule.specificPostText,
+      rule: log.rule,
+      userGroqApiKey,
+    });
+    if (evaluation.shouldReply) {
+      outgoingText = evaluation.replyText;
+      replyMode = evaluation.replyMode;
+    }
+  }
+
+  if (!outgoingText) {
+    return { ok: false, error: "Tidak ada teks balasan yang dapat dikirim ulang." };
+  }
+
+  const published = await publishThreadsReply({
+    threadsUserId: log.account.threadsUserId,
+    accessToken: log.account.accessToken,
+    replyToId: log.incomingReplyId,
+    text: outgoingText,
+  });
+
+  await prisma.threadsAutomationLog.update({
+    where: { id: log.id },
+    data: {
+      replyMode,
+      outgoingText,
+      containerId: published.containerId,
+      publishedReplyId: published.publishedReplyId,
+      status: "SENT",
+      errorMessage: null,
+    },
+  });
+
+  return { ok: true };
+}
+
 export async function retryFailedThreadsLogAction(logId: string) {
   try {
     const session = await auth();
@@ -956,48 +1003,13 @@ export async function retryFailedThreadsLogAction(logId: string) {
       select: { groqApiKey: true },
     });
 
-    let outgoingText = log.outgoingText || "";
-    let replyMode = log.replyMode;
-
-    if (!outgoingText && log.rule) {
-      const evaluation = await evaluateThreadsRuleResponse({
-        incomingText: log.incomingText,
-        fromUsername: log.fromUsername,
-        rootPostText: log.rule.specificPostText,
-        rule: log.rule,
-        userGroqApiKey: user?.groqApiKey || null,
-      });
-      if (evaluation.shouldReply) {
-        outgoingText = evaluation.replyText;
-        replyMode = evaluation.replyMode;
-      }
-    }
-
-    if (!outgoingText) {
+    const outcome = await executeRetryForThreadsLog(log, user?.groqApiKey || null);
+    if (!outcome.ok) {
       return {
         success: false as const,
-        error: "Tidak ada teks balasan yang dapat dikirim ulang.",
+        error: outcome.error || "Gagal mengirim ulang balasan Threads.",
       };
     }
-
-    const published = await publishThreadsReply({
-      threadsUserId: log.account.threadsUserId,
-      accessToken: log.account.accessToken,
-      replyToId: log.incomingReplyId,
-      text: outgoingText,
-    });
-
-    await prisma.threadsAutomationLog.update({
-      where: { id: log.id },
-      data: {
-        replyMode,
-        outgoingText,
-        containerId: published.containerId,
-        publishedReplyId: published.publishedReplyId,
-        status: "SENT",
-        errorMessage: null,
-      },
-    });
 
     invalidateThreadsCache();
     revalidatePath("/ruang-automation");
@@ -1006,6 +1018,85 @@ export async function retryFailedThreadsLogAction(logId: string) {
     return {
       success: false as const,
       error: err.message || "Gagal mengirim ulang balasan Threads.",
+    };
+  }
+}
+
+export async function retryFailedThreadsRuleLogsAction(ruleId: string) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return { success: false as const, error: "Unauthorized" };
+    }
+
+    const isAdmin = isAdminEmail(session.user.email);
+    const rule = await prisma.threadsAutomationRule.findUnique({
+      where: { id: ruleId },
+      include: { account: true },
+    });
+
+    if (!rule || (!isAdmin && rule.account.userId !== session.user.id)) {
+      return { success: false as const, error: "Aturan Threads tidak ditemukan." };
+    }
+    if (!rule.account.accessToken) {
+      return { success: false as const, error: "Akun Threads belum terhubung." };
+    }
+
+    await assertProThreads(session.user.id, session.user.email, rule.accountId);
+
+    const failedLogs = await prisma.threadsAutomationLog.findMany({
+      where: {
+        ruleId: rule.id,
+        status: "FAILED",
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: { account: true, rule: true },
+    });
+
+    if (failedLogs.length === 0) {
+      return {
+        success: true as const,
+        retriedCount: 0,
+        message: "Tidak ada log gagal untuk aturan ini.",
+      };
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: rule.account.userId },
+      select: { groqApiKey: true },
+    });
+
+    let sentCount = 0;
+    let failedCount = 0;
+
+    for (const log of failedLogs) {
+      try {
+        const res = await executeRetryForThreadsLog(log, user?.groqApiKey || null);
+        if (res.ok) sentCount += 1;
+        else failedCount += 1;
+      } catch {
+        failedCount += 1;
+      }
+    }
+
+    invalidateThreadsCache();
+    revalidatePath("/ruang-automation");
+    return {
+      success: sentCount > 0,
+      retriedCount: sentCount,
+      message:
+        sentCount > 0
+          ? `${sentCount} balasan gagal berhasil dikirim ulang${
+              failedCount > 0 ? `, ${failedCount} masih gagal` : ""
+            }.`
+          : "Gagal mengirim ulang balasan. Pastikan koneksi akun Threads masih aktif.",
+      error: sentCount === 0 ? "Gagal mengirim ulang semua log." : undefined,
+    };
+  } catch (err: any) {
+    return {
+      success: false as const,
+      error: err.message || "Gagal memproses kirim ulang log Threads.",
     };
   }
 }

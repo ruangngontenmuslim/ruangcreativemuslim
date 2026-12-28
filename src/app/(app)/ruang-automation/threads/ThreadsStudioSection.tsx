@@ -34,10 +34,10 @@ import { formatDateTimeId } from "../utils/automationHelpers";
 import { type KeywordRuleOption } from "../components/TriggerKeywordBuilder";
 import {
   DEFAULT_THREADS_PRODUCT_INFO,
-  formatThreadsProductContextText,
   parseThreadsProductContext,
   serializeThreadsProductContext,
 } from "@/lib/ai/threadsProductContext";
+import { ThreadsRuleDetailModal } from "./ThreadsRuleDetailModal";
 import { ThreadsRuleStudioModal } from "./ThreadsRuleStudioModal";
 import type {
   ThreadsPostItem,
@@ -53,6 +53,7 @@ import {
   getThreadsQuotaAction,
   hideThreadsReplyAction,
   retryFailedThreadsLogAction,
+  retryFailedThreadsRuleLogsAction,
   saveThreadsRuleAction,
   simulateThreadsReplyAction,
   toggleThreadsRuleAction,
@@ -162,6 +163,7 @@ export function ThreadsStudioSection({
 
   // Dashboard 14d logs & pagination (1:1 InstagramDashboardTab)
   const [currentPage, setCurrentPage] = useState(1);
+  const [isRetryingRuleLogs, setIsRetryingRuleLogs] = useState(false);
   const ITEMS_PER_PAGE = 10;
 
   useEffect(() => {
@@ -193,10 +195,44 @@ export function ThreadsStudioSection({
     });
   }, [rules, filterStatus]);
 
-  const detailRule = useMemo(
-    () => (detailRuleId ? (rules || []).find((r: any) => r.id === detailRuleId) || null : null),
-    [detailRuleId, rules]
-  );
+  const handleRetrySingleLog = async (logId: string) => {
+    const res = await retryFailedThreadsLogAction(logId);
+    if (res.success) {
+      showToast("success", "Balasan Threads berhasil dikirim ulang!");
+      await onMutate();
+    } else {
+      showToast("error", res.error || "Retry gagal.");
+    }
+  };
+
+  const handleToggleHideLog = async (logId: string, hide: boolean) => {
+    const res = await hideThreadsReplyAction(logId, hide);
+    if (res.success) {
+      showToast(
+        "success",
+        hide ? "Komentar disembunyikan di Threads." : "Komentar ditampilkan kembali."
+      );
+      await onMutate();
+    } else {
+      showToast("error", res.error || "Gagal memoderasi.");
+    }
+  };
+
+  const handleRetryAllFailedForRule = async (ruleId: string) => {
+    setIsRetryingRuleLogs(true);
+    try {
+      showToast("info", "Mencoba ulang semua pengiriman yang gagal...");
+      const res = await retryFailedThreadsRuleLogsAction(ruleId);
+      if (res.success) {
+        showToast("success", res.message || "Berhasil mencoba ulang log yang gagal!");
+        await onMutate();
+      } else {
+        showToast("error", res.error || "Gagal mencoba ulang log.");
+      }
+    } finally {
+      setIsRetryingRuleLogs(false);
+    }
+  };
 
   const [mountNowMs] = useState(() => Date.now());
   const fourteenDaysAgoMs = mountNowMs - 14 * 24 * 60 * 60 * 1000;
@@ -1345,15 +1381,7 @@ export function ThreadsStudioSection({
                                   {isFailed && (
                                     <button
                                       type="button"
-                                      onClick={async () => {
-                                        const res = await retryFailedThreadsLogAction(log.id);
-                                        if (res.success) {
-                                          showToast("success", "Balasan Threads berhasil dikirim ulang!");
-                                          await onMutate();
-                                        } else {
-                                          showToast("error", res.error || "Retry gagal.");
-                                        }
-                                      }}
+                                      onClick={() => void handleRetrySingleLog(log.id)}
                                       className="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold cursor-pointer"
                                     >
                                       Kirim Ulang
@@ -1361,20 +1389,7 @@ export function ThreadsStudioSection({
                                   )}
                                   <button
                                     type="button"
-                                    onClick={async () => {
-                                      const res = await hideThreadsReplyAction(log.id, !log.isHidden);
-                                      if (res.success) {
-                                        showToast(
-                                          "success",
-                                          log.isHidden
-                                            ? "Komentar ditampilkan kembali."
-                                            : "Komentar disembunyikan di Threads."
-                                        );
-                                        await onMutate();
-                                      } else {
-                                        showToast("error", res.error || "Gagal memoderasi.");
-                                      }
-                                    }}
+                                    onClick={() => void handleToggleHideLog(log.id, !log.isHidden)}
                                     className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-[#2C3246] hover:bg-gray-50 dark:hover:bg-[#1f2947] text-gray-600 dark:text-gray-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                                   >
                                     {log.isHidden ? (
@@ -1556,114 +1571,20 @@ export function ThreadsStudioSection({
         </form>
       </Modal>
 
-      {/* MODAL: DETAIL ATURAN THREADS (1:1 Detail Button) */}
-      <Modal
-        isOpen={Boolean(detailRule)}
+      {/* MODAL: DETAIL ATURAN THREADS (1:1 InstagramRuleDetailModal) */}
+      <ThreadsRuleDetailModal
+        detailRuleId={detailRuleId}
         onClose={() => setDetailRuleId(null)}
-        maxWidth="2xl"
-        title={detailRule?.name || "Detail Aturan Threads"}
-        description={`${detailRule?.triggerType === "SPECIFIC_POST" ? "Postingan Tertentu" : "Semua Postingan"} · Mode ${detailRule?.mode || "HYBRID"}`}
-      >
-        {detailRule && (() => {
-          const ruleLogs = (logs || []).filter((l: any) => l.ruleId === detailRule.id);
-          return (
-            <div className="space-y-4">
-              <div className="grid grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246]">
-                  <div className="text-[11px] text-gray-400">Terkirim</div>
-                  <div className="text-lg font-bold text-orange-500">
-                    {ruleLogs.filter((l: any) => l.status === "SENT").length}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246]">
-                  <div className="text-[11px] text-gray-400">Keyword</div>
-                  <div className="text-lg font-bold text-gray-900 dark:text-white">
-                    {ruleLogs.filter((l: any) => l.status === "SENT" && l.replyMode === "KEYWORD").length}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246]">
-                  <div className="text-[11px] text-gray-400">AI Reply</div>
-                  <div className="text-lg font-bold text-emerald-500">
-                    {ruleLogs.filter((l: any) => l.status === "SENT" && l.replyMode === "AI").length}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246]">
-                  <div className="text-[11px] text-gray-400">Gagal</div>
-                  <div className="text-lg font-bold text-rose-500">
-                    {ruleLogs.filter((l: any) => l.status === "FAILED").length}
-                  </div>
-                </div>
-              </div>
-
-              {detailRule.aiProductContext && detailRule.mode !== "KEYWORD_ONLY" && (
-                <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246] space-y-1">
-                  <div className="text-xs font-bold text-gray-900 dark:text-white">
-                    Info Produk ({detailRule.aiModel})
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 whitespace-pre-wrap">
-                    {formatThreadsProductContextText(detailRule.aiProductContext)}
-                  </p>
-                </div>
-              )}
-
-              <div className="space-y-2 max-h-56 overflow-y-auto custom-scrollbar">
-                <div className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                  Log Terbaru Aturan Ini
-                </div>
-                {ruleLogs.length === 0 ? (
-                  <p className="text-xs text-gray-400 py-4 text-center border border-dashed border-gray-200 dark:border-[#2C3246] rounded-xl">
-                    Belum ada log komentar untuk aturan ini.
-                  </p>
-                ) : (
-                  ruleLogs.slice(0, 10).map((l: any) => (
-                    <div
-                      key={l.id}
-                      className="p-3 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-gray-900 dark:text-white">
-                          @{l.fromUsername} · {l.replyMode}
-                        </span>
-                        <span
-                          className={
-                            l.status === "SENT"
-                              ? "text-emerald-500 font-bold"
-                              : "text-rose-500 font-bold"
-                          }
-                        >
-                          {l.status}
-                        </span>
-                      </div>
-                      <p className="text-gray-500">“{l.incomingText}”</p>
-                      {l.outgoingText && (
-                        <p className="text-gray-800 dark:text-gray-200">↳ {l.outgoingText}</p>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-[#2C3246]">
-                <Button variant="secondary" size="sm" onClick={() => setDetailRuleId(null)}>
-                  Tutup
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    const target = detailRule;
-                    setDetailRuleId(null);
-                    openEditRuleModal(target);
-                  }}
-                  icon={<Pencil className="w-3.5 h-3.5" />}
-                >
-                  Edit Aturan
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
-      </Modal>
+        rules={rules || []}
+        threadsPosts={threadsPosts}
+        accountUsername={threadsUsername || boundUser}
+        logs={logs || []}
+        onEditRule={(targetRule) => openEditRuleModal(targetRule)}
+        onRetryAllFailed={handleRetryAllFailedForRule}
+        onRetrySingleLog={handleRetrySingleLog}
+        onToggleHideLog={handleToggleHideLog}
+        isRetryingFailed={isRetryingRuleLogs}
+      />
 
       {/* 2-COLUMN RULE STUDIO & IPHONE SIMULATOR MODAL */}
       <ThreadsRuleStudioModal
