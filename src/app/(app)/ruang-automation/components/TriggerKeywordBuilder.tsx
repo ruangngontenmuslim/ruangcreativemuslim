@@ -16,6 +16,8 @@ interface TriggerKeywordBuilderProps {
     keywordRule?: KeywordRuleOption;
   }) => void;
   onFocusSection?: () => void;
+  lockToKeywords?: boolean;
+  keywordsHint?: string;
 }
 
 export function TriggerKeywordBuilder({
@@ -25,6 +27,8 @@ export function TriggerKeywordBuilder({
   keywordRule,
   onChange,
   onFocusSection,
+  lockToKeywords = false,
+  keywordsHint,
 }: TriggerKeywordBuilderProps) {
   const [isKeywordRuleOpen, setIsKeywordRuleOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -291,36 +295,44 @@ export function TriggerKeywordBuilder({
                   </div>
                 )}
               </div>
+
+              {keywordsHint && (
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1 leading-relaxed">
+                  {keywordsHint}
+                </p>
+              )}
             </div>
           )}
         </div>
 
         {/* Radio Card 2: Semua komentar */}
-        <div
-          onClick={() => onChange({ triggerCommentType: "ALL" })}
-          className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-            triggerCommentType === "ALL"
-              ? "border-blue-500 bg-blue-50/40 dark:bg-blue-500/5 ring-1 ring-blue-500/20"
-              : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:bg-gray-50 dark:hover:bg-white/5"
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                triggerCommentType === "ALL"
-                  ? "border-blue-600 bg-blue-600"
-                  : "border-gray-300 dark:border-gray-600 bg-white dark:bg-black"
-              }`}
-            >
-              {triggerCommentType === "ALL" && (
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-              )}
+        {!lockToKeywords && (
+          <div
+            onClick={() => onChange({ triggerCommentType: "ALL" })}
+            className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+              triggerCommentType === "ALL"
+                ? "border-blue-500 bg-blue-50/40 dark:bg-blue-500/5 ring-1 ring-blue-500/20"
+                : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:bg-gray-50 dark:hover:bg-white/5"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                  triggerCommentType === "ALL"
+                    ? "border-blue-600 bg-blue-600"
+                    : "border-gray-300 dark:border-gray-600 bg-white dark:bg-black"
+                }`}
+              >
+                {triggerCommentType === "ALL" && (
+                  <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                )}
+              </div>
+              <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                Semua komentar
+              </span>
             </div>
-            <span className="text-xs font-semibold text-gray-900 dark:text-white">
-              Semua komentar
-            </span>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -3,21 +3,24 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
-  Bot,
+  BookOpen,
   Check,
   ChevronDown,
   Loader2,
   MessageSquare,
   RefreshCw,
   Save,
-  Sparkles,
+  SlidersHorizontal,
   X,
-  Zap,
 } from "lucide-react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Switch } from "@/components/ui/Switch";
 import { ThreadsIcon } from "../components/AutomationIcons";
 import { SpintaxAntiSpamTips } from "../components/SpintaxAntiSpamTips";
+import {
+  TriggerKeywordBuilder,
+  type KeywordRuleOption,
+} from "../components/TriggerKeywordBuilder";
 import {
   ThreadsPhonePreview,
   type ThreadsAgentInfo,
@@ -49,37 +52,32 @@ interface ThreadsRuleStudioModalProps {
 const TARGET_OPTIONS = [
   {
     value: "ALL_POSTS",
-    label: "Semua Postingan Utas",
-    desc: "Pantau & balas komentar di seluruh postingan utas Anda (lama maupun baru).",
+    label: "Semua Postingan",
   },
   {
     value: "SPECIFIC_POST",
     label: "Postingan Tertentu",
-    desc: "Fokus aktif hanya pada 1 postingan utas spesifik yang dipilih.",
   },
 ];
 
 const MODE_OPTIONS = [
   {
     value: "HYBRID",
-    title: "Hybrid: Keyword + AI",
-    desc: "Cocokkan kata kunci instan terlebih dulu, sisanya dijawab Groq AI.",
-    badge: "REKOMENDASI",
-    accent: "orange" as const,
+    label: "Hybrid (Kata Kunci + AI)",
+    explanation:
+      "Komentar yang mengandung kata kunci langsung dibalas cepat memakai template. Pertanyaan lain di luar kata kunci otomatis dijawab AI sesuai info produk Anda.",
   },
   {
     value: "KEYWORD_ONLY",
-    title: "Hanya Keyword",
-    desc: "Balasan template Spintax instan berdasarkan kata kunci pemicu.",
-    badge: null,
-    accent: "orange" as const,
+    label: "Kata Kunci / Template Saja",
+    explanation:
+      "Hanya membalas komentar memakai variasi template yang Anda atur di bawah, tanpa menggunakan AI.",
   },
   {
     value: "AI_ONLY",
-    title: "AI Smart Reply Penuh",
-    desc: "Semua komentar langsung dijawab natural oleh Groq AI sesuai konteks.",
-    badge: "GROQ AI",
-    accent: "violet" as const,
+    label: "AI Smart Reply Penuh",
+    explanation:
+      "Balasan ditulis otomatis dan natural oleh AI berdasarkan info produk Anda (tanpa memakai template kata kunci).",
   },
 ];
 
@@ -103,6 +101,7 @@ export function ThreadsRuleStudioModal({
   onRunSimulation,
 }: ThreadsRuleStudioModalProps) {
   const [isTargetDropdownOpen, setIsTargetDropdownOpen] = useState(false);
+  const [isModeDropdownOpen, setIsModeDropdownOpen] = useState(false);
   const [showAllPostsModal, setShowAllPostsModal] = useState(false);
 
   useEffect(() => {
@@ -110,6 +109,9 @@ export function ThreadsRuleStudioModal({
       const target = e.target as HTMLElement;
       if (!target.closest(".threads-target-dropdown")) {
         setIsTargetDropdownOpen(false);
+      }
+      if (!target.closest(".threads-mode-dropdown")) {
+        setIsModeDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
@@ -127,13 +129,29 @@ export function ThreadsRuleStudioModal({
           mediaType: "TEXT_POST",
           text: ruleForm.specificPostText || "",
           timestamp: "",
-          dateFormatted: "Utas Terpilih",
+          dateFormatted: "Postingan Terpilih",
         }
       : threadsPosts[0] || null);
 
   const selectedTargetLabel =
     TARGET_OPTIONS.find((t) => t.value === ruleForm.triggerType)?.label ||
-    "Semua Postingan Utas";
+    "Semua Postingan";
+  const selectedModeMeta =
+    MODE_OPTIONS.find((m) => m.value === ruleForm.mode) || MODE_OPTIONS[0];
+
+  const isHybrid = ruleForm.mode === "HYBRID";
+  const isKeywordOnly = ruleForm.mode === "KEYWORD_ONLY";
+  const isAiOnly = ruleForm.mode === "AI_ONLY";
+
+  const updateProductField = (patch: Partial<ThreadsRuleFormState["productInfo"]>) => {
+    setRuleForm((p) => ({
+      ...p,
+      productInfo: {
+        ...p.productInfo,
+        ...patch,
+      },
+    }));
+  };
 
   const renderPostGridCard = (post: ThreadsPostItem, compactInGrid: boolean) => {
     const isSelected = ruleForm.specificPostId === post.id;
@@ -188,7 +206,7 @@ export function ThreadsRuleStudioModal({
             >
               {post.text || `(Post Media ${post.mediaType})`}
             </p>
-            <div className="text-[8px] font-mono text-gray-400 truncate">Utas Teks</div>
+            <div className="text-[8px] font-mono text-gray-400 truncate">Teks</div>
           </div>
         )}
 
@@ -211,7 +229,7 @@ export function ThreadsRuleStudioModal({
     <>
       <div className="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
         <div className="w-full max-w-6xl h-[92vh] max-h-[860px] bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-          {/* Top Header Mobile / Tablet Close (1:1 InstagramRuleStudioModal) */}
+          {/* Top Header Mobile / Tablet Close */}
           <div className="lg:hidden flex items-center justify-between px-5 py-3 border-b border-gray-100 dark:border-[#2C3246]">
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm text-gray-900 dark:text-white">
@@ -248,7 +266,7 @@ export function ThreadsRuleStudioModal({
                   </h2>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {ruleForm.isActive
-                      ? "Aturan aktif & siap merespons komentar Threads"
+                      ? "Aturan aktif & siap merespons komentar"
                       : "Aturan sedang dijeda (tidak akan merespons komentar)"}
                   </p>
                 </div>
@@ -304,7 +322,7 @@ export function ThreadsRuleStudioModal({
                   )}
                 </div>
 
-                {/* 2. Target Otomasi (IG-style dropdown) */}
+                {/* 2. Target Otomasi */}
                 <div className="relative threads-target-dropdown space-y-1.5">
                   <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
                     Target Otomasi <span className="text-rose-500">*</span>
@@ -329,7 +347,7 @@ export function ThreadsRuleStudioModal({
                   {isTargetDropdownOpen && (
                     <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] rounded-2xl shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="px-4 py-1 text-[11px] font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                        Utas / Threads
+                        Postingan
                       </div>
                       {TARGET_OPTIONS.map((item) => {
                         const isSelected = ruleForm.triggerType === item.value;
@@ -354,12 +372,7 @@ export function ThreadsRuleStudioModal({
                                 : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5"
                             }`}
                           >
-                            <div>
-                              <div>{item.label}</div>
-                              <p className="text-[10.5px] font-normal text-gray-400">
-                                {item.desc}
-                              </p>
-                            </div>
+                            <span>{item.label}</span>
                             {isSelected && (
                               <Check className="w-4 h-4 text-orange-600 dark:text-orange-400 stroke-[2.5] shrink-0" />
                             )}
@@ -427,7 +440,7 @@ export function ThreadsRuleStudioModal({
                     ) : isLoadingPosts ? (
                       <div className="p-4 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50 dark:bg-[#0A1128] flex items-center justify-center gap-2 text-xs text-gray-500">
                         <RefreshCw className="w-4 h-4 animate-spin text-gray-400" />
-                        <span>Memuat postingan utas Threads Anda...</span>
+                        <span>Memuat postingan Threads Anda...</span>
                       </div>
                     ) : threadsPosts.length === 0 ? (
                       <div className="p-3.5 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50 dark:bg-[#0A1128] text-center text-xs text-gray-500 space-y-1">
@@ -435,7 +448,7 @@ export function ThreadsRuleStudioModal({
                           Belum Ada Postingan Ditemukan
                         </p>
                         <p className="text-[11px] text-gray-400">
-                          Pastikan akun Threads Anda sudah memiliki postingan utas publik.
+                          Pastikan akun Threads Anda sudah memiliki postingan publik.
                         </p>
                       </div>
                     ) : (
@@ -444,7 +457,6 @@ export function ThreadsRuleStudioModal({
                       </div>
                     )}
 
-                    {/* Manual ID input compact fallback */}
                     <input
                       type="text"
                       value={ruleForm.specificPostId}
@@ -457,166 +469,186 @@ export function ThreadsRuleStudioModal({
                   </div>
                 )}
 
-                {/* 4. Mode Balasan (IG Card Selector Style) */}
-                <div className="space-y-2 pt-1">
+                {/* 4. Mode Balasan Komentar (Dropdown Hemat Ruang + Penjelasan Singkat) */}
+                <div className="relative threads-mode-dropdown space-y-1.5">
                   <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
                     Mode Balasan Komentar <span className="text-rose-500">*</span>
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {MODE_OPTIONS.map((opt) => {
-                      const active = ruleForm.mode === opt.value;
-                      const isViolet = opt.accent === "violet";
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setRuleForm((p) => ({ ...p, mode: opt.value }))}
-                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
-                            active
-                              ? isViolet
-                                ? "border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/20"
-                                : "border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/20"
-                              : "border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] hover:border-gray-300 dark:hover:border-white/20"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <div
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                                isViolet
-                                  ? "bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                                  : "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-                              }`}
-                            >
-                              {opt.value === "AI_ONLY" ? (
-                                <Bot className="w-3.5 h-3.5" />
-                              ) : opt.value === "HYBRID" ? (
-                                <Sparkles className="w-3.5 h-3.5" />
-                              ) : (
-                                <MessageSquare className="w-3.5 h-3.5" />
-                              )}
+                  <button
+                    type="button"
+                    onClick={() => setIsModeDropdownOpen((v) => !v)}
+                    className={`w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-[#141B31] text-sm text-gray-900 dark:text-white flex items-center justify-between transition-all cursor-pointer ${
+                      isModeDropdownOpen
+                        ? "border-orange-500 ring-2 ring-orange-500/20"
+                        : "border-gray-200 dark:border-[#2C3246] hover:border-gray-300 dark:hover:border-white/20"
+                    }`}
+                  >
+                    <span className="font-medium">{selectedModeMeta.label}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform ${
+                        isModeDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isModeDropdownOpen && (
+                    <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] rounded-2xl shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                      {MODE_OPTIONS.map((item) => {
+                        const isSelected = ruleForm.mode === item.value;
+                        return (
+                          <button
+                            key={item.value}
+                            type="button"
+                            onClick={() => {
+                              setRuleForm((p) => ({
+                                ...p,
+                                mode: item.value,
+                                triggerCommentType:
+                                  item.value === "HYBRID"
+                                    ? "KEYWORDS"
+                                    : item.value === "AI_ONLY" && !isEditing
+                                    ? "ALL"
+                                    : p.triggerCommentType,
+                              }));
+                              setIsModeDropdownOpen(false);
+                            }}
+                            className={`w-full px-4 py-2.5 text-left text-xs sm:text-sm font-medium flex items-start justify-between gap-2 transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-orange-500/10 text-orange-600 dark:text-orange-400 font-bold"
+                                : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5"
+                            }`}
+                          >
+                            <div className="space-y-0.5">
+                              <div>{item.label}</div>
+                              <p className="text-[11px] font-normal text-gray-500 dark:text-gray-400 leading-snug">
+                                {item.explanation}
+                              </p>
                             </div>
-                            <div className="flex items-center gap-1">
-                              {opt.badge && (
-                                <span
-                                  className={`px-1 py-0.5 rounded text-[8px] font-black uppercase tracking-wider text-white ${
-                                    isViolet ? "bg-violet-600" : "bg-orange-500"
-                                  }`}
-                                >
-                                  {opt.badge}
-                                </span>
-                              )}
-                              {active && (
-                                <Check
-                                  className={`w-3.5 h-3.5 stroke-[2.5] ${
-                                    isViolet
-                                      ? "text-violet-600 dark:text-violet-400"
-                                      : "text-orange-600 dark:text-orange-400"
-                                  }`}
-                                />
-                              )}
-                            </div>
-                          </div>
-                          <div>
-                            <p className="text-[11px] font-bold text-gray-900 dark:text-white leading-tight">
-                              {opt.title}
-                            </p>
-                            <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
-                              {opt.desc}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
+                            {isSelected && (
+                              <Check className="w-4 h-4 text-orange-600 dark:text-orange-400 stroke-[2.5] shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Penjelasan Mode Aktif */}
+                  <div className="px-3.5 py-2.5 rounded-xl bg-gray-50/90 dark:bg-[#0A1128] border border-gray-200/80 dark:border-[#2C3246] flex items-start gap-2 text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
+                    <span>{selectedModeMeta.explanation}</span>
                   </div>
                 </div>
 
-                {/* Kedalaman Komentar */}
+                {/* 5. Kedalaman Komentar (Simple) */}
                 <CustomSelect
                   label="Kedalaman Komentar"
                   value={ruleForm.replyToLevel}
                   onChange={(val) => setRuleForm((p) => ({ ...p, replyToLevel: val }))}
                   options={[
-                    { value: "TOP_LEVEL", label: "Komentar Utama Saja (Anti-Loop)" },
-                    { value: "ALL_LEVELS", label: "Semua Balasan (Termasuk Sub-Reply)" },
+                    { value: "TOP_LEVEL", label: "Komentar Utama Saja" },
+                    { value: "ALL_LEVELS", label: "Semua Komentar & Balasan" },
                   ]}
                   size="sm"
                 />
 
-                {/* 5. Pengaturan Balasan Kata Kunci Cepat */}
-                {(ruleForm.mode === "KEYWORD_ONLY" || ruleForm.mode === "HYBRID") && (
-                  <div className="rounded-xl border border-gray-200 dark:border-[#2C3246] bg-gray-50/70 dark:bg-[#0A1128] p-4 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                      <Zap className="w-4 h-4 text-orange-500" />
-                      <span>Pengaturan Kata Kunci & Template (Maks 500 Karakter)</span>
+                {/* 6. Trigger Komentar (Persis TriggerKeywordBuilder IG!) */}
+                <div className="pt-2 border-t border-gray-200 dark:border-[#2C3246]">
+                  <TriggerKeywordBuilder
+                    mode="COMMENT"
+                    triggerCommentType={isHybrid ? "KEYWORDS" : ruleForm.triggerCommentType}
+                    keywords={ruleForm.keywords}
+                    keywordRule={ruleForm.keywordMatchStyle}
+                    lockToKeywords={isHybrid}
+                    keywordsHint={
+                      isHybrid
+                        ? "Komentar yang mengandung kata kunci di atas dibalas cepat memakai template. Komentar lain di luar kata kunci otomatis dijawab AI."
+                        : isAiOnly
+                        ? "AI hanya akan membalas komentar yang mengandung kata kunci di atas."
+                        : undefined
+                    }
+                    onChange={(next) =>
+                      setRuleForm((p) => ({
+                        ...p,
+                        ...(next.triggerCommentType !== undefined
+                          ? { triggerCommentType: next.triggerCommentType }
+                          : {}),
+                        ...(next.keywords !== undefined ? { keywords: next.keywords } : {}),
+                        ...(next.keywordRule !== undefined
+                          ? { keywordMatchStyle: next.keywordRule as KeywordRuleOption }
+                          : {}),
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 7. Balasan Komentar (Template & Spintax, muncul di Hybrid & Kata Kunci Saja) */}
+                {(isHybrid || isKeywordOnly) && (
+                  <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-[#2C3246]">
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-orange-500 shrink-0" />
+                      <div>
+                        <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                          Balasan Komentar
+                        </h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Isi balasan cepat untuk komentar yang memicu aturan ini (maks 500 karakter)
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="sm:col-span-2 space-y-1">
-                        <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                          Kata Kunci Pemicu (pisahkan koma)
+                    <div className="p-4 rounded-xl border border-gray-200/80 dark:border-[#2C3246] bg-gray-50/40 dark:bg-white/[0.02] space-y-3">
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                          Variasi Balasan (1 baris = 1 variasi acak · dukung {"@{username}"} &
+                          Spintax {"{Halo|Hai}"})
                         </label>
-                        <input
-                          type="text"
-                          value={ruleForm.keywords}
+                        <textarea
+                          rows={3}
+                          value={ruleForm.replyTemplatesText}
                           onChange={(e) =>
-                            setRuleForm((p) => ({ ...p, keywords: e.target.value }))
+                            setRuleForm((p) => ({ ...p, replyTemplatesText: e.target.value }))
                           }
-                          placeholder="mau, info, link, spill"
-                          className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
+                          placeholder="@{username} {Halo kak|Siap kak}, detail lengkapnya cek di sini ya!"
+                          className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                         />
                       </div>
-                      <CustomSelect
-                        label="Tipe Cocok"
-                        value={ruleForm.keywordMatchStyle}
-                        onChange={(val) =>
-                          setRuleForm((p) => ({ ...p, keywordMatchStyle: val }))
-                        }
-                        options={["Contains", "Match", "Starts with"]}
-                        size="sm"
-                      />
-                    </div>
 
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                        Variasi Template Balasan (1 baris = 1 variasi · {"@{username}"} & Spintax{" "}
-                        {"{Halo|Hai}"})
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={ruleForm.replyTemplatesText}
-                        onChange={(e) =>
-                          setRuleForm((p) => ({ ...p, replyTemplatesText: e.target.value }))
-                        }
-                        className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                      />
-                    </div>
+                      <SpintaxAntiSpamTips context="comment" />
 
-                    <SpintaxAntiSpamTips context="comment" />
-
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                        Link CTA Publik (opsional)
-                      </label>
-                      <input
-                        type="url"
-                        value={ruleForm.replyCtaUrl}
-                        onChange={(e) =>
-                          setRuleForm((p) => ({ ...p, replyCtaUrl: e.target.value }))
-                        }
-                        placeholder="https://lynk.id/link-kamu"
-                        className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                      />
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                          Link CTA Publik (Opsional)
+                        </label>
+                        <input
+                          type="url"
+                          value={ruleForm.replyCtaUrl}
+                          onChange={(e) =>
+                            setRuleForm((p) => ({ ...p, replyCtaUrl: e.target.value }))
+                          }
+                          placeholder="https://lynk.id/link-kamu"
+                          className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* 6. Otak AI Smart Reply (Groq AI) */}
-                {(ruleForm.mode === "AI_ONLY" || ruleForm.mode === "HYBRID") && (
-                  <div className="rounded-xl border border-violet-200/80 dark:border-violet-500/20 bg-violet-50/40 dark:bg-violet-950/10 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                        <Bot className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                        <span>Otak AI Smart Reply (Groq AI)</span>
+                {/* 8. Info Produk & Gaya Balasan (Disamakan dengan AI CS DM IG, Netral Tanpa Warna/Ikon AI) */}
+                {(isHybrid || isAiOnly) && (
+                  <div className="space-y-3.5 pt-4 border-t border-gray-200 dark:border-[#2C3246]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-orange-500 shrink-0" />
+                        <div>
+                          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                            Info Produk &amp; Gaya Balasan
+                          </h3>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            Data ini dipakai sebagai acuan jawaban agar tetap akurat dan maksimal
+                            500 karakter.
+                          </p>
+                        </div>
                       </div>
                       <Switch
                         size="sm"
@@ -626,91 +658,154 @@ export function ThreadsRuleStudioModal({
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <CustomSelect
-                        label="Model Groq AI"
-                        value={ruleForm.aiModel}
-                        onChange={(val) => setRuleForm((p) => ({ ...p, aiModel: val }))}
-                        options={[
-                          { value: "openai/gpt-oss-120b", label: "OpenAI 120B (Paling Natural)" },
-                          { value: "openai/gpt-oss-20b", label: "OpenAI 20B (Super Cepat)" },
-                          { value: "qwen/qwen3.8-27b", label: "Qwen 3.8 27B (Luwes Indonesia)" },
-                        ]}
-                        size="sm"
-                      />
-                      <CustomSelect
-                        label="Gaya Bahasa"
-                        value={ruleForm.aiTone}
-                        onChange={(val) => setRuleForm((p) => ({ ...p, aiTone: val }))}
-                        options={[
-                          "Ramah & Natural",
-                          "Santai Sesama Kreator",
-                          "Profesional & Sopan",
-                        ]}
-                        size="sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                        Persona & Karakter Akun
-                      </label>
-                      <input
-                        type="text"
-                        value={ruleForm.aiPersona}
-                        onChange={(e) =>
-                          setRuleForm((p) => ({ ...p, aiPersona: e.target.value }))
-                        }
-                        className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                        Konteks Produk / Knowledge Base (Anti-Halusinasi)
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={ruleForm.aiProductContext}
-                        onChange={(e) =>
-                          setRuleForm((p) => ({ ...p, aiProductContext: e.target.value }))
-                        }
-                        className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-4 rounded-xl border border-gray-200/80 dark:border-[#2C3246] bg-gray-50/40 dark:bg-white/[0.02] space-y-3">
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                          Link CTA AI (saat user tanya info/link)
+                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                          Nama Produk / Penawaran
+                        </label>
+                        <input
+                          type="text"
+                          value={ruleForm.productInfo.productName}
+                          onChange={(e) => updateProductField({ productName: e.target.value })}
+                          placeholder="Contoh: Ruang Ngonten Paket Lengkap"
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 font-medium"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                          Manfaat &amp; Solusi Utama
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={ruleForm.productInfo.productSolution}
+                          onChange={(e) => updateProductField({ productSolution: e.target.value })}
+                          placeholder="Jelaskan masalah apa yang diselesaikan produk atau pembahasan postingan ini..."
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                            Info Harga / Paket
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={ruleForm.productInfo.productPriceInfo}
+                            onChange={(e) =>
+                              updateProductField({ productPriceInfo: e.target.value })
+                            }
+                            placeholder="Contoh: Rp 149.000 sekali bayar, akses selamanya..."
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                            FAQ / Pertanyaan Umum
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={ruleForm.productInfo.productFaq}
+                            onChange={(e) => updateProductField({ productFaq: e.target.value })}
+                            placeholder="Contoh: Bisa lewat HP, cocok untuk pemula, ada panduan..."
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                            Batasan / Yang Tidak Termasuk
+                          </label>
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-gray-200/80 dark:bg-white/10 text-gray-600 dark:text-gray-300">
+                            Akurasi Fakta
+                          </span>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={ruleForm.productInfo.productBoundaries}
+                          onChange={(e) =>
+                            updateProductField({ productBoundaries: e.target.value })
+                          }
+                          placeholder="Contoh: Tidak ada cicilan, produk digital tidak ada refund, tidak menjanjikan hasil instan..."
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                          Link Produk / CTA (Opsional)
                         </label>
                         <input
                           type="url"
                           value={ruleForm.aiCtaLink}
-                          onChange={(e) =>
-                            setRuleForm((p) => ({ ...p, aiCtaLink: e.target.value }))
-                          }
-                          placeholder="https://lynk.id/link-kamu"
-                          className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
+                          onChange={(e) => setRuleForm((p) => ({ ...p, aiCtaLink: e.target.value }))}
+                          placeholder="https://lynk.id/..."
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-[#2C3246] bg-white dark:bg-[#141B31] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 font-medium"
                         />
                       </div>
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                          Maks Balasan ke User Sama / Post
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={ruleForm.maxRepliesPerUser}
-                          onChange={(e) =>
-                            setRuleForm((p) => ({
-                              ...p,
-                              maxRepliesPerUser: Number(e.target.value) || 2,
-                            }))
-                          }
-                          className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white"
+
+                      <div className="pt-2 border-t border-gray-200/70 dark:border-[#2C3246] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <CustomSelect
+                          label="Gaya Bahasa"
+                          value={ruleForm.aiTone}
+                          onChange={(val) => setRuleForm((p) => ({ ...p, aiTone: val }))}
+                          options={[
+                            "Ramah & Natural",
+                            "Santai Sesama Kreator",
+                            "Profesional & Sopan",
+                          ]}
+                          size="sm"
                         />
+                        <CustomSelect
+                          label="Model Bahasa"
+                          value={ruleForm.aiModel}
+                          onChange={(val) => setRuleForm((p) => ({ ...p, aiModel: val }))}
+                          options={[
+                            { value: "openai/gpt-oss-120b", label: "OpenAI 120B (Natural)" },
+                            { value: "openai/gpt-oss-20b", label: "OpenAI 20B (Cepat)" },
+                            { value: "qwen/qwen3.8-27b", label: "Qwen 3.8 27B (Luwes)" },
+                          ]}
+                          size="sm"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2 space-y-1">
+                          <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                            Karakter / Gaya Akun
+                          </label>
+                          <input
+                            type="text"
+                            value={ruleForm.aiPersona}
+                            onChange={(e) =>
+                              setRuleForm((p) => ({ ...p, aiPersona: e.target.value }))
+                            }
+                            placeholder="Kreator ramah & membantu"
+                            className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                            Maks Balas / User
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={ruleForm.maxRepliesPerUser}
+                            onChange={(e) =>
+                              setRuleForm((p) => ({
+                                ...p,
+                                maxRepliesPerUser: Number(e.target.value) || 2,
+                              }))
+                            }
+                            className="w-full rounded-xl bg-white dark:bg-[#141B31] border border-gray-200 dark:border-[#2C3246] px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -746,7 +841,7 @@ export function ThreadsRuleStudioModal({
               </form>
             </div>
 
-            {/* RIGHT COLUMN: iPhone 16 Pro Threads Live Preview & Simulator */}
+            {/* RIGHT COLUMN: iPhone 16 Pro Threads Live Preview */}
             <ThreadsPhonePreview
               ruleForm={ruleForm}
               isPending={isPending}
@@ -774,8 +869,7 @@ export function ThreadsRuleStudioModal({
                   Pilih Postingan Threads
                 </h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  Pilih salah satu postingan utas dari akun Threads Anda untuk ditautkan ke otomasi
-                  ini.
+                  Pilih salah satu postingan dari akun Threads Anda untuk ditautkan ke otomasi ini.
                 </p>
               </div>
               <button
@@ -790,7 +884,7 @@ export function ThreadsRuleStudioModal({
             <div className="max-h-[65vh] overflow-y-auto pr-1 -mr-1">
               {threadsPosts.length === 0 ? (
                 <div className="py-12 text-center text-xs text-gray-400">
-                  Tidak ada postingan utas yang ditemukan di akun ini.
+                  Tidak ada postingan yang ditemukan di akun ini.
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-0.5">

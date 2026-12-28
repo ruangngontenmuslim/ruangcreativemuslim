@@ -31,6 +31,13 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ThreadsIcon } from "../components/AutomationIcons";
 import { formatDateTimeId } from "../utils/automationHelpers";
+import { type KeywordRuleOption } from "../components/TriggerKeywordBuilder";
+import {
+  DEFAULT_THREADS_PRODUCT_INFO,
+  formatThreadsProductContextText,
+  parseThreadsProductContext,
+  serializeThreadsProductContext,
+} from "@/lib/ai/threadsProductContext";
 import { ThreadsRuleStudioModal } from "./ThreadsRuleStudioModal";
 import type {
   ThreadsPostItem,
@@ -88,6 +95,7 @@ const DEFAULT_RULE_FORM: ThreadsRuleFormState = {
   specificPostId: "",
   specificPostText: "",
   mode: "HYBRID",
+  triggerCommentType: "KEYWORDS",
   keywords: "mau, info, link, minat, harga",
   keywordMatchStyle: "Contains",
   replyTemplatesText:
@@ -95,9 +103,8 @@ const DEFAULT_RULE_FORM: ThreadsRuleFormState = {
   replyCtaUrl: "",
   aiEnabled: true,
   aiPersona:
-    "Kreator Threads yang ramah, nyambung diajak ngobrol, singkat, dan membantu pembaca tanpa terkesan kaku seperti robot.",
-  aiProductContext:
-    "Tuliskan info singkat tentang produk digital, promo, atau topik utas Anda agar jawaban AI tetap akurat dan tidak mengarang.",
+    "Kreator Threads yang ramah, nyambung diajak ngobrol, singkat, dan membantu pembaca tanpa terkesan kaku.",
+  productInfo: { ...DEFAULT_THREADS_PRODUCT_INFO },
   aiCtaLink: "",
   aiTone: "Ramah & Natural",
   aiModel: "openai/gpt-oss-120b",
@@ -274,7 +281,10 @@ export function ThreadsStudioSection({
   };
 
   const openNewRuleModal = () => {
-    setRuleForm({ ...DEFAULT_RULE_FORM });
+    setRuleForm({
+      ...DEFAULT_RULE_FORM,
+      productInfo: { ...DEFAULT_THREADS_PRODUCT_INFO },
+    });
     setSimResult(null);
     setIsRuleModalOpen(true);
     if (isLinked && threadsPosts.length === 0) {
@@ -283,22 +293,34 @@ export function ThreadsStudioSection({
   };
 
   const openEditRuleModal = (rule: any) => {
+    const existingKeywords = Array.isArray(rule.keywords)
+      ? rule.keywords.map((k: string) => k.trim()).filter(Boolean)
+      : [];
+    const ruleMode = rule.mode || "HYBRID";
+    const inferredTriggerCommentType: "KEYWORDS" | "ALL" =
+      ruleMode === "HYBRID"
+        ? "KEYWORDS"
+        : existingKeywords.length > 0
+        ? "KEYWORDS"
+        : "ALL";
+
     setRuleForm({
       id: rule.id,
       name: rule.name || "Aturan Threads",
       triggerType: rule.triggerType || "ALL_POSTS",
       specificPostId: rule.specificPostId || "",
       specificPostText: rule.specificPostText || "",
-      mode: rule.mode || "HYBRID",
-      keywords: Array.isArray(rule.keywords) ? rule.keywords.join(", ") : "",
-      keywordMatchStyle: rule.keywordMatchStyle || "Contains",
+      mode: ruleMode,
+      triggerCommentType: inferredTriggerCommentType,
+      keywords: existingKeywords.join(", "),
+      keywordMatchStyle: (rule.keywordMatchStyle as KeywordRuleOption) || "Contains",
       replyTemplatesText: Array.isArray(rule.replyTemplates)
         ? rule.replyTemplates.join("\n")
         : "",
       replyCtaUrl: rule.replyCtaUrl || "",
       aiEnabled: rule.aiEnabled ?? true,
       aiPersona: rule.aiPersona || DEFAULT_RULE_FORM.aiPersona,
-      aiProductContext: rule.aiProductContext || DEFAULT_RULE_FORM.aiProductContext,
+      productInfo: parseThreadsProductContext(rule.aiProductContext),
       aiCtaLink: rule.aiCtaLink || "",
       aiTone: rule.aiTone || "Ramah & Natural",
       aiModel: rule.aiModel || "openai/gpt-oss-120b",
@@ -320,17 +342,30 @@ export function ThreadsStudioSection({
       return;
     }
 
-    const keywordsArr = ruleForm.keywords
-      .split(",")
-      .map((k) => k.trim())
-      .filter(Boolean);
+    const isAllComments =
+      ruleForm.mode !== "HYBRID" && ruleForm.triggerCommentType === "ALL";
+    const keywordsArr = isAllComments
+      ? []
+      : ruleForm.keywords
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean);
+
+    if (!isAllComments && keywordsArr.length === 0) {
+      showToast("error", "Masukkan minimal 1 kata kunci pemicu.");
+      return;
+    }
+
     const templatesArr = ruleForm.replyTemplatesText
       .split("\n")
       .map((t) => t.trim())
       .filter(Boolean);
 
-    if (ruleForm.mode === "KEYWORD_ONLY" && templatesArr.length === 0) {
-      showToast("error", "Isi minimal 1 template balasan komentar untuk mode Keyword.");
+    if (
+      (ruleForm.mode === "KEYWORD_ONLY" || ruleForm.mode === "HYBRID") &&
+      templatesArr.length === 0
+    ) {
+      showToast("error", "Isi minimal 1 template balasan komentar.");
       return;
     }
 
@@ -349,7 +384,7 @@ export function ThreadsStudioSection({
         replyCtaUrl: ruleForm.replyCtaUrl || null,
         aiEnabled: ruleForm.mode === "KEYWORD_ONLY" ? false : ruleForm.aiEnabled,
         aiPersona: ruleForm.aiPersona,
-        aiProductContext: ruleForm.aiProductContext,
+        aiProductContext: serializeThreadsProductContext(ruleForm.productInfo),
         aiCtaLink: ruleForm.aiCtaLink || null,
         aiTone: ruleForm.aiTone,
         aiModel: ruleForm.aiModel,
@@ -414,15 +449,21 @@ export function ThreadsStudioSection({
     }
     setSimLoading(true);
     try {
+      const isAllComments =
+        ruleForm.mode !== "HYBRID" && ruleForm.triggerCommentType === "ALL";
+      const simKeywords = isAllComments
+        ? []
+        : ruleForm.keywords
+            .split(",")
+            .map((k) => k.trim())
+            .filter(Boolean);
+
       const res = await simulateThreadsReplyAction({
         incomingText: queryText,
         fromUsername: "budi_threads",
         rootPostText: ruleForm.specificPostText || undefined,
         mode: ruleForm.mode,
-        keywords: ruleForm.keywords
-          .split(",")
-          .map((k) => k.trim())
-          .filter(Boolean),
+        keywords: simKeywords,
         keywordMatchStyle: ruleForm.keywordMatchStyle,
         replyTemplates: ruleForm.replyTemplatesText
           .split("\n")
@@ -431,7 +472,7 @@ export function ThreadsStudioSection({
         replyCtaUrl: ruleForm.replyCtaUrl,
         aiEnabled: ruleForm.aiEnabled,
         aiPersona: ruleForm.aiPersona,
-        aiProductContext: ruleForm.aiProductContext,
+        aiProductContext: serializeThreadsProductContext(ruleForm.productInfo),
         aiCtaLink: ruleForm.aiCtaLink,
         aiTone: ruleForm.aiTone,
         aiModel: ruleForm.aiModel,
@@ -833,7 +874,7 @@ export function ThreadsStudioSection({
                               <div className="space-y-1.5">
                                 <ThreadsIcon className="w-6 h-6 mx-auto text-gray-500 dark:text-gray-400" />
                                 <div className="text-gray-500 dark:text-gray-400 font-semibold text-xs sm:text-sm leading-tight">
-                                  Semua Utas
+                                  Semua Postingan
                                 </div>
                               </div>
                             )}
@@ -1024,13 +1065,13 @@ export function ThreadsStudioSection({
                               Kata Pemicu
                             </span>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {rule.mode === "AI_ONLY" || keywordList.length === 0 ? (
+                              {keywordList.length === 0 ? (
                                 <span
                                   className={`font-bold uppercase text-[10px] sm:text-[11px] px-2 py-0.5 rounded-sm tracking-wide ${
                                     isLinked ? "bg-[#ff5500] text-white" : "bg-[#6b7280] text-white"
                                   }`}
                                 >
-                                  {rule.mode === "AI_ONLY" ? "AI SEMUA KOMENTAR" : "SEMUA KATA"}
+                                  SEMUA KOMENTAR
                                 </span>
                               ) : (
                                 keywordList.slice(0, 6).map((kw: string, idx: number) => (
@@ -1507,7 +1548,7 @@ export function ThreadsStudioSection({
         onClose={() => setDetailRuleId(null)}
         maxWidth="2xl"
         title={detailRule?.name || "Detail Aturan Threads"}
-        description={`${detailRule?.triggerType === "SPECIFIC_POST" ? "Utas Tertentu" : "Semua Utas"} · Mode ${detailRule?.mode || "HYBRID"}`}
+        description={`${detailRule?.triggerType === "SPECIFIC_POST" ? "Postingan Tertentu" : "Semua Postingan"} · Mode ${detailRule?.mode || "HYBRID"}`}
       >
         {detailRule && (() => {
           const ruleLogs = (logs || []).filter((l: any) => l.ruleId === detailRule.id);
@@ -1543,10 +1584,10 @@ export function ThreadsStudioSection({
               {detailRule.aiProductContext && detailRule.mode !== "KEYWORD_ONLY" && (
                 <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-[#0A1128] border border-gray-200 dark:border-[#2C3246] space-y-1">
                   <div className="text-xs font-bold text-gray-900 dark:text-white">
-                    Konteks Knowledge Base AI ({detailRule.aiModel})
+                    Info Produk ({detailRule.aiModel})
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 whitespace-pre-wrap">
-                    {detailRule.aiProductContext}
+                    {formatThreadsProductContextText(detailRule.aiProductContext)}
                   </p>
                 </div>
               )}

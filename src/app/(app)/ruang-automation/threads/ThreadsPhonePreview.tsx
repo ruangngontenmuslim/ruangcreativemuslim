@@ -3,18 +3,19 @@
 import React from "react";
 import {
   ArrowLeft,
-  Bot,
   Heart,
   Loader2,
   MessageCircle,
+  MessageSquare,
   RefreshCw,
   Save,
   Send,
-  Sparkles,
   Wifi,
   Zap,
 } from "lucide-react";
 import { ThreadsIcon } from "../components/AutomationIcons";
+import type { KeywordRuleOption } from "../components/TriggerKeywordBuilder";
+import type { ThreadsProductInfo } from "@/lib/ai/threadsProductContext";
 
 export interface ThreadsAgentInfo {
   id: string;
@@ -43,13 +44,14 @@ export interface ThreadsRuleFormState {
   specificPostId: string;
   specificPostText: string;
   mode: string;
+  triggerCommentType: "KEYWORDS" | "ALL";
   keywords: string;
-  keywordMatchStyle: string;
+  keywordMatchStyle: KeywordRuleOption;
   replyTemplatesText: string;
   replyCtaUrl: string;
   aiEnabled: boolean;
   aiPersona: string;
-  aiProductContext: string;
+  productInfo: ThreadsProductInfo;
   aiCtaLink: string;
   aiTone: string;
   aiModel: string;
@@ -121,7 +123,11 @@ export function ThreadsPhonePreview({
 
   const fallbackReplyPreview = (() => {
     if (ruleForm.mode === "AI_ONLY") {
-      return `Halo @budi_threads! Siap bantu jawab pertanyaan kamu soal materi ini sesuai info di utas. Cek juga detail lengkapnya di link ya 😊`;
+      const prodName = ruleForm.productInfo.productName?.trim();
+      if (prodName) {
+        return `Halo @budi_threads! Untuk ${prodName}, info lengkap dan panduannya bisa langsung dicek di link yang tersedia ya.`;
+      }
+      return "Halo @budi_threads! Terima kasih sudah mampir. Silakan tanya bagian mana yang ingin Anda ketahui ya.";
     }
     const baseTemplate =
       templates[0] || "@budi_threads Halo kak, detail infonya bisa cek langsung di sini ya!";
@@ -135,44 +141,43 @@ export function ThreadsPhonePreview({
   const displayedReplyMode =
     simResult?.replyMode ||
     (ruleForm.mode === "AI_ONLY"
-      ? "AI"
+      ? "BALASAN PINTAR"
       : ruleForm.mode === "HYBRID"
-      ? "PREVIEW TEMPLATE"
-      : "KEYWORD");
+      ? "PRATINJAU"
+      : "TEMPLATE");
 
   const activePostMedia = selectedPost?.thumbnailUrl || selectedPost?.mediaUrl || null;
   const activePostText =
     ruleForm.triggerType === "SPECIFIC_POST"
       ? selectedPost?.text ||
         ruleForm.specificPostText ||
-        "Pilih salah satu postingan utas Anda di sebelah kiri untuk melihat pratinjau langsung di layar Threads ini."
+        "Pilih salah satu postingan Anda di sebelah kiri untuk melihat pratinjau langsung di layar Threads ini."
       : selectedPost?.text ||
-        "Contoh postingan utas Threads Anda. Komentar apa pun dari audiens pada semua utas akan dipantau & dibalas otomatis 24/7.";
+        "Contoh postingan Threads Anda. Komentar audiens di semua postingan akan otomatis dipantau dan dibalas 24/7.";
 
-  const quickPresets = [
-    { label: firstKeyword, text: `${firstKeyword} kak!` },
-    { label: "Tanya AI", text: "Kak ini cocok untuk pemula yang baru mulai dari nol?" },
-  ];
+  const quickPresets =
+    ruleForm.mode !== "HYBRID" && ruleForm.triggerCommentType === "ALL"
+      ? [
+          { label: "Halo kak!", text: "Halo kak, info lengkapnya gimana ya?" },
+          { label: "Tanya detail", text: "Kak ini cocok untuk pemula yang baru mulai dari nol?" },
+        ]
+      : [
+          { label: firstKeyword, text: `${firstKeyword} kak!` },
+          { label: "Tanya detail", text: "Kak ini cocok untuk pemula yang baru mulai dari nol?" },
+        ];
+
+  const defaultCommentText =
+    ruleForm.mode !== "HYBRID" && ruleForm.triggerCommentType === "ALL"
+      ? "Halo kak, boleh info detailnya?"
+      : `${firstKeyword} kak!`;
 
   return (
     <div className="lg:col-span-7 xl:col-span-7 bg-gray-50/70 dark:bg-black/30 p-5 md:p-6 flex flex-col justify-between overflow-y-auto">
-      {/* Header Pratinjau + Tombol Aksi Utama (1:1 InstagramPhonePreview) */}
+      {/* Header Pratinjau (1:1 InstagramPhonePreview - bersih hanya "Pratinjau") */}
       <div className="flex items-center justify-between pb-4 border-b border-gray-200/60 dark:border-white/5 gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-            Pratinjau & Simulator Threads
-          </h3>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
-              simResult?.replyMode === "AI" || ruleForm.mode === "AI_ONLY"
-                ? "bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                : "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            {simResult ? `Simulasi: ${simResult.replyMode}` : "Interaktif Live"}
-          </span>
-        </div>
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+          Pratinjau
+        </h3>
 
         <div className="hidden lg:flex items-center gap-2 shrink-0">
           <button
@@ -203,9 +208,9 @@ export function ThreadsPhonePreview({
         </div>
       </div>
 
-      {/* Quick Simulator Presets */}
+      {/* Quick Test Buttons */}
       <div className="flex items-center justify-center gap-1.5 pt-2.5 pb-1 flex-wrap">
-        <span className="text-[10px] font-semibold text-gray-400 mr-0.5">Uji cepat:</span>
+        <span className="text-[10px] font-semibold text-gray-400 mr-0.5">Uji komentar:</span>
         {quickPresets.map((preset) => (
           <button
             key={preset.label}
@@ -254,7 +259,7 @@ export function ThreadsPhonePreview({
               <ArrowLeft className="w-4 h-4 text-gray-800 dark:text-gray-200" />
               <div className="flex items-center gap-1.5">
                 <ThreadsIcon className="w-4 h-4 text-gray-900 dark:text-white" />
-                <span className="text-xs font-bold tracking-tight">Utas</span>
+                <span className="text-xs font-bold tracking-tight">Postingan</span>
               </div>
               <span className="text-[10px] font-semibold text-gray-400 truncate max-w-[74px]">
                 @{previewUsername}
@@ -299,7 +304,7 @@ export function ThreadsPhonePreview({
                     <div className="mt-2 rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 max-h-36 bg-gray-100 dark:bg-white/5">
                       <img
                         src={activePostMedia}
-                        alt="Media utas"
+                        alt="Media postingan"
                         referrerPolicy="no-referrer"
                         className="w-full h-36 object-cover"
                       />
@@ -332,7 +337,7 @@ export function ThreadsPhonePreview({
                     <span className="text-[10px] text-gray-400">baru saja</span>
                   </div>
                   <p className="text-[11.5px] text-gray-800 dark:text-gray-200 mt-0.5 break-words">
-                    {simInput.trim() || `${firstKeyword} kak!`}
+                    {simInput.trim() || defaultCommentText}
                   </p>
                 </div>
               </div>
@@ -340,7 +345,7 @@ export function ThreadsPhonePreview({
               {/* 3. Bot Automated Reply */}
               <div className="flex gap-2.5">
                 <div className="flex flex-col items-center shrink-0">
-                  <div className="w-7 h-7 rounded-full overflow-hidden border border-orange-400/50 bg-gray-100">
+                  <div className="w-7 h-7 rounded-full overflow-hidden border border-gray-200 dark:border-white/15 bg-gray-100">
                     <img
                       src={previewAvatarUrl}
                       alt={previewUsername}
@@ -356,21 +361,15 @@ export function ThreadsPhonePreview({
 
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-bold text-xs text-gray-900 dark:text-white truncate">
                         {previewUsername}
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                          displayedReplyMode === "AI"
-                            ? "bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                            : "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-                        }`}
-                      >
-                        {displayedReplyMode === "AI" ? (
-                          <Bot className="w-2.5 h-2.5" />
-                        ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
+                        {displayedReplyMode === "KEYWORD" || displayedReplyMode === "TEMPLATE" ? (
                           <Zap className="w-2.5 h-2.5" />
+                        ) : (
+                          <MessageSquare className="w-2.5 h-2.5" />
                         )}
                         {displayedReplyMode}
                       </span>
@@ -384,7 +383,7 @@ export function ThreadsPhonePreview({
                     {simLoading ? (
                       <span className="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        Menghasilkan balasan...
+                        Menyiapkan balasan...
                       </span>
                     ) : (
                       displayedReplyText
@@ -392,9 +391,8 @@ export function ThreadsPhonePreview({
                   </div>
 
                   {simResult?.reason && (
-                    <p className="text-[9.5px] text-gray-400 flex items-center gap-1 leading-snug">
-                      <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
-                      <span>{simResult.reason}</span>
+                    <p className="text-[9.5px] text-gray-400 leading-snug">
+                      {simResult.reason}
                     </p>
                   )}
                 </div>

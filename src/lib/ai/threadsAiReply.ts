@@ -1,5 +1,6 @@
 import { getGroqApiKey } from "@/lib/get-api-key";
 import { callGroqChatCompletion, resolveGroqModel } from "@/lib/ai/geminiClient";
+import { formatThreadsProductContextText } from "@/lib/ai/threadsProductContext";
 
 export interface ThreadsRuleEvaluationInput {
   incomingText: string;
@@ -135,6 +136,8 @@ export async function generateThreadsAiPublicReply(params: {
   const ctaLink = params.aiCtaLink?.trim() || "";
   const model = resolveGroqModel(params.aiModel || "openai/gpt-oss-120b");
 
+  const formattedContext = formatThreadsProductContextText(params.aiProductContext);
+
   const systemPrompt = `Kamu adalah pemilik akun Threads (atau asisten AI pribadi mereka) yang membalas komentar publik di utas Threads secara NATURAL, manusiawi, singkat, dan membantu.
 
 ## IDENTITAS & GAYA BAHASA
@@ -142,7 +145,7 @@ export async function generateThreadsAiPublicReply(params: {
 - Persona Pemilik Akun: ${params.aiPersona?.trim() || "Kreator / pelaku bisnis digital Indonesia yang ramah, solutif, dan tidak kaku."}
 
 ## KONTEKS PRODUK / INFORMASI RESMI (STRICT GROUNDING)
-${params.aiProductContext?.trim() || "Belum ada detail produk khusus. Jawab pertanyaan atau komentar secara hangat, relevan, dan informatif sesuai isi postingan."}
+${formattedContext || "Belum ada detail produk khusus. Jawab pertanyaan atau komentar secara hangat, relevan, dan informatif sesuai isi postingan."}
 ${ctaLink ? `- Link CTA Resmi (gunakan hanya jika user bertanya akses/link/detail atau relevan untuk mengarahkan): ${ctaLink}` : ""}
 
 ## ATURAN WAJIB BALASAN PUBLIK THREADS
@@ -207,8 +210,8 @@ export async function evaluateThreadsRuleResponse(
           replyMode: "KEYWORD",
           replyText: formatted,
           reason: hasKeywords
-            ? `Kata kunci cocok (${rule.keywordMatchStyle}) -> balasan template cepat.`
-            : "Wildcard komentar cocok -> balasan template cepat.",
+            ? `Kata kunci cocok (${rule.keywordMatchStyle}), dibalas dengan template cepat.`
+            : "Semua komentar aktif, dibalas dengan template variasi.",
         };
       }
     }
@@ -219,8 +222,20 @@ export async function evaluateThreadsRuleResponse(
         replyMode: "SKIPPED",
         replyText: "",
         reason: matched
-          ? "Kata kunci cocok tetapi belum ada template balasan yang diisi."
-          : "Komentar tidak cocok dengan kata kunci pada aturan Keyword-Only.",
+          ? "Kata kunci cocok tetapi belum ada isi balasan template."
+          : "Komentar tidak cocok dengan kata kunci pada aturan Keyword.",
+      };
+    }
+  }
+
+  if (mode === "AI_ONLY" && rule.aiEnabled && hasKeywords) {
+    const matched = matchThreadsKeywords(incomingText, rule.keywords || [], rule.keywordMatchStyle);
+    if (!matched) {
+      return {
+        shouldReply: false,
+        replyMode: "SKIPPED",
+        replyText: "",
+        reason: "Komentar tidak mengandung kata kunci pemicu untuk aturan AI ini.",
       };
     }
   }
@@ -244,8 +259,10 @@ export async function evaluateThreadsRuleResponse(
       replyText: aiResult.text,
       reason:
         mode === "HYBRID"
-          ? "Kata kunci spesifik tidak cocok -> ditangani oleh AI Smart Reply (Groq)."
-          : "Aturan AI-Only aktif -> dibalas natural oleh Groq AI.",
+          ? "Tidak cocok kata kunci spesifik, dibalas AI sesuai info produk."
+          : hasKeywords
+          ? "Kata kunci pemicu cocok, dibalas AI sesuai info produk."
+          : "Semua komentar dibalas AI sesuai info produk.",
       modelUsed: aiResult.modelUsed,
     };
   }
